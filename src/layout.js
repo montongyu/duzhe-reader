@@ -42,7 +42,12 @@ function compareChoices({add,line,group}){
  const a=current(),d=docInfo(a),right=secondary?._item;
  if(!a||!right||mode!=='compare')return;
  add('更换第二篇文献…',()=>{delete d.other;render()});
- add('交换位置',async()=>{docInfo(right).other=a.key;await openPDF(right)});
+ add('交换位置',async()=>{
+  const dest=docInfo(right);dest.other=a.key;
+  if(d.anchors?.[right.key])(dest.anchors??={})[a.key]=d.anchors[right.key].map(([x,y])=>[y,x]);
+  else if(dest.anchors)delete dest.anchors[a.key];
+  await openPDF(right);
+ });
  add(state.vertical?'左右排列':'上下排列',()=>{state.vertical=!state.vertical;render()});
  add('均分窗口',()=>{delete state.width.compare;delete state.compareHeight;render()});
  add('适合宽度并对齐当前页',()=>fitPair(true));
@@ -86,7 +91,7 @@ async function compare(p){
  });
  await r._initPromise;
  const a1=reader();
- let prior=[0,0],zval=[0,0],busy=0;
+ let prior=null,zval=null,busy=0;
  if(!well.isConnected)return;
  if(d.fitPartner!==right.key){
   for(let i=0;i<32&&well.isConnected;i++){
@@ -96,13 +101,31 @@ async function compare(p){
   }
  }
  if(!well.isConnected)return;
+ // Reader restores a small PDF margin as scroll offset when a tab reopens.
+ // Correct only near the very top and leave intended reading positions alone.
+ let touched=false;
+ const stopAlign=()=>{touched=true};
+ for(const view of [a1,r]){
+  const win=pdf(view)?.pdfViewer?.container;
+  if(win)for(const type of ['wheel','pointerdown','keydown'])listen(win,type,stopAlign,true);
+ }
+ for(const delay of [180,600,1200]){
+  const timeout=setTimeout(()=>{
+   if(touched||!well.isConnected||a1!==reader())return;
+   const views=[pdf(a1)?.pdfViewer,pdf(r)?.pdfViewer];
+   if(views.every(v=>v?.currentPageNumber===1&&v.container.scrollTop<26))
+    for(const v of views)v.container.scrollTop=0;
+  },delay);
+  cleanup.push(()=>clearTimeout(timeout));
+ }
  const timer=setInterval(()=>{
   if(!pane.isConnected){delete d.other;render();return}
   if(a1!==reader())return;
-  if(!state.link&&!state.linkZoom)return;
+  if(!state.link&&!state.linkZoom){prior=null;return}
   try{
    let views=[pdf(a1).pdfViewer,pdf(r).pdfViewer];
    let pos=views.map(v=>v.container.scrollTop/Math.max(1,v.container.scrollHeight-v.container.clientHeight)),scales=views.map(v=>v.currentScale);
+   if(!prior){prior=pos;zval=scales;return}
    if(busy)busy--;
    else for(let i=0;i<2;i++){
     let other=views[1-i],c=other.container;
@@ -160,12 +183,15 @@ function spaces(p){
   for(const n of state.noteTrash||[])m.add('恢复 · '+(n.text||n.quote||citation(n.src)).slice(0,48),()=>{recoverNote(n);render()});
  }));
  const field=input(s,'按笔记内容或标签筛选');field.style.width='100%';
- const section=el('div',s);let indexed=state.notes;noteIndex().then(a=>{indexed=a;if(s.isConnected)draw()}).catch(report);
+ const section=el('div',s);let limit=100,indexed=state.notes;noteIndex().then(a=>{indexed=a;if(s.isConnected)draw()}).catch(report);
  function draw(){
   section.replaceChildren();
+  let count=0;
   for(const n of indexed.slice().reverse()){
    const t=[(n.layout||n).tags,n.text,n.quote,citation(n.src)].filter(Boolean).join(' · ');
-   if(t.toLowerCase().includes(field.value.toLowerCase()))button(section,t.slice(0,140),async()=>{await jump(n.src);render('margin')},t,'item');
+   if(!t.toLowerCase().includes(field.value.toLowerCase()))continue;
+   if(++count>limit){button(section,'加载更多',()=>{limit+=100;draw()});break}
+   button(section,t.slice(0,140),async()=>{await jump(n.src);render('margin')},t,'item');
   }
  }
  field.oninput=draw;draw();

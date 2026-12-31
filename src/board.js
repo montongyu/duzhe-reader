@@ -1,6 +1,6 @@
 const historyMap=new Map();
 function history(b){if(!historyMap.has(b.id))historyMap.set(b.id,{past:[],future:[]});return historyMap.get(b.id)}
-const snapshot=b=>JSON.stringify({nodes:b.nodes,edges:b.edges});
+const snapshot=b=>JSON.stringify({nodes:b.nodes,edges:b.edges},(k,v)=>k==='draft'?undefined:v);
 function checkpoint(b){
  let h=history(b);h.past.push(snapshot(b));h.future=[];
  while(h.past.length>24||h.past.length>1&&h.past.reduce((n,s)=>n+s.length,0)>12000000)h.past.shift();
@@ -11,7 +11,7 @@ function undo(b,redo=false){
  to.push(snapshot(b));Object.assign(b,JSON.parse(from.pop()));activeBoard?.draw();save();
 }
 function insert(data,point){
- let b=board();checkpoint(b);
+ let b=board();activeBoard?.finishCard();checkpoint(b);
  let n={id:uid(),x:point?.x??(36-b.x)/b.zoom,y:point?.y??(36-b.y)/b.zoom,text:data.text||'',src:data.src,note:data.note};
  if(data.image&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(data.image))n.image=data.image;
  if(!point)while(b.nodes.some(a=>Math.abs(a.x-n.x)<200&&Math.abs(a.y-n.y)<116))n.y+=132;
@@ -32,14 +32,15 @@ async function writeExport(b,path,kind){
   const cards=b.nodes.map(n=>({...n,lines:(cardBody(n)+'\n'+citation(n.src)).split('\n').flatMap(l=>l.match(/.{1,14}/gu)||[''])}));
   for(let n of cards)n.h=30+n.lines.length*21+(n.image?134:0);
   const x=Math.min(0,...cards.map(n=>n.x))-25,y=Math.min(0,...cards.map(n=>n.y))-25;
-  const w=Math.ceil(Math.max(240,...cards.map(n=>n.x+255))-x),h=Math.ceil(Math.max(160,...cards.map(n=>n.y+n.h+25))-y);
+  const w=Math.ceil(Math.max(240,...cards.map(n=>n.x+(n.w||220)+35))-x),h=Math.ceil(Math.max(160,...cards.map(n=>n.y+n.h+25))-y);
   s='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+[x,y,w,h].join(' ')+'"><rect x="'+x+'" y="'+y+'" width="100%" height="100%" fill="#f1f1f1"/>';
+  const lookup=new Map(cards.map(n=>[n.id,n]));
   for(const e of b.edges){
-   let l=cards.find(n=>n.id===e.from),r=cards.find(n=>n.id===e.to);
-   if(l&&r)s+='<path stroke="#909090" stroke-width="2" d="M'+(l.x+110)+' '+(l.y+30)+'L'+(r.x+110)+' '+(r.y+30)+'"/><text x="'+((l.x+r.x)/2+110)+'" y="'+((l.y+r.y)/2+30)+'">'+esc(e.text||'')+'</text>';
+   let l=lookup.get(e.from),r=lookup.get(e.to);
+   if(l&&r)s+='<path stroke="#909090" stroke-width="2" d="M'+(l.x+(l.w||220)/2)+' '+(l.y+30)+'L'+(r.x+(r.w||220)/2)+' '+(r.y+30)+'"/><text x="'+((l.x+r.x)/2+((l.w||220)+(r.w||220))/4)+'" y="'+((l.y+r.y)/2+30)+'">'+esc(e.text||'')+'</text>';
   }
   for(const n of cards){
-   s+='<g transform="translate('+n.x+' '+n.y+')"><rect width="222" height="'+n.h+'" rx="5" fill="white" stroke="#cdcdcd"/>';
+   s+='<g transform="translate('+n.x+' '+n.y+')"><rect width="'+(n.w||220)+'" height="'+n.h+'" rx="5" fill="white" stroke="'+(/^#[a-f0-9]{6}$/i.test(n.color)?n.color:'#cdcdcd')+'"/>';
    if(n.image&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(n.image))s+='<image x="8" y="6" width="206" height="130" href="'+n.image+'"/>';
    s+=n.lines.map((l,i)=>'<text font-size="14" font-family="Microsoft YaHei" x="11" y="'+(25+i*21+(n.image?134:0))+'">'+esc(l)+'</text>').join('')+'</g>';
   }
@@ -104,10 +105,11 @@ function capture(){
 }
 function canvas(p){
  const b=board();
+ for(const n of b.nodes)if(typeof n.draft==='string'){n.text=n.draft;delete n.draft}
  let first=null,selected=new Set(),hidden=new Set(),draft;
  function finishCard(){
   if(!draft)return;
-  const {n,field}=draft;draft=null;
+  const {n,field}=draft;draft=null;delete n.draft;
   if(b.nodes.includes(n)&&n.text!==field.value){checkpoint(b);n.text=field.value;save()}
  }
  cleanup.push(finishCard);
@@ -211,6 +213,12 @@ function canvas(p){
   if(e.key==='Escape'){first=null;selected.clear();draw()}
  };
  const map=new Map(),node=n=>map.get(n.id);
+ let frameID;
+ function redrawLines(){
+  if(frameID)return;
+  frameID=requestAnimationFrame(()=>{frameID=null;if(stage.isConnected){wires();paint()}});
+ }
+ cleanup.push(()=>{if(frameID)cancelAnimationFrame(frameID)});
  const paint=overview(stage,b,n=>!hidden.has(n.id));
  function update(){
   paint();
@@ -232,7 +240,7 @@ function canvas(p){
   const v=clamp(b.zoom*f,.08,3.5),r=v/b.zoom;b.x=x-(x-b.x)*r;b.y=y-(y-b.y)*r;b.zoom=v;update();
  }
  function pt(e){const r=stage.getBoundingClientRect();return {x:(e.clientX-r.x-b.x)/b.zoom,y:(e.clientY-r.y-b.y)/b.zoom}}
- stage.onwheel=e=>{if(e.target.closest('.body')&&e.target.scrollHeight>e.target.clientHeight&&!e.ctrlKey)return;e.preventDefault();let r=stage.getBoundingClientRect();zoom(e.deltaY>0?.9:1.11,e.clientX-r.x,e.clientY-r.y)};
+ stage.onwheel=e=>{const sc=e.target.closest('.body,textarea,.dz-outline,.dz-node.fixed');if(sc&&sc.scrollHeight>sc.clientHeight&&!e.ctrlKey)return;e.preventDefault();let r=stage.getBoundingClientRect();zoom(e.deltaY>0?.9:1.11,e.clientX-r.x,e.clientY-r.y)};
  let bx,by,rect;
  drag(stage,(x,y,e)=>{
   if(!rect){b.x=bx+x;b.y=by+y;update();return}
@@ -253,11 +261,11 @@ function canvas(p){
  stage.ondrop=guard(e=>{e.preventDefault();e.stopPropagation();return dropCard(e.dataTransfer,pt(e))});
  function wires(){
   const svg=world.firstChild;svg.replaceChildren();
-  const lookup=new Map(b.nodes.map(n=>[n.id,n]));
+  const lookup=new Map(b.nodes.map(n=>[n.id,n])),heights=new Map(b.nodes.map(n=>[n.id,node(n)?.offsetHeight||70]));
   for(const edge of b.edges){
    if(hidden.has(edge.from)||hidden.has(edge.to))continue;
    const a=lookup.get(edge.from),d=lookup.get(edge.to);if(!a||!d)continue;
-   const x=a.x+(a.w||220)/2,y=a.y+(node(a)?.offsetHeight||70)/2,u=d.x+(d.w||220)/2,v=d.y+(node(d)?.offsetHeight||70)/2,m=(x+u)/2;
+   const x=a.x+(a.w||220)/2,y=a.y+heights.get(a.id)/2,u=d.x+(d.w||220)/2,v=d.y+heights.get(d.id)/2,m=(x+u)/2;
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
    path.setAttribute('d','M'+x+','+y+' C'+m+','+y+' '+m+','+v+' '+u+','+v);svg.append(path);
    const txt=document.createElementNS(path.namespaceURI,'text');txt.setAttribute('x',m);txt.setAttribute('y',(y+v)/2-4);txt.setAttribute('fill','var(--fill-secondary)');txt.setAttribute('text-anchor','middle');txt.textContent=(u<x?'◀ ':'')+(edge.text||'')+(u>=x?' ▶':'');svg.append(txt);
@@ -266,13 +274,15 @@ function canvas(p){
  }
  function draw(){
   finishCard();hidden.clear();
+  const children=new Map();
+  for(const e of b.edges){if(!children.has(e.from))children.set(e.from,[]);children.get(e.from).push(e.to)}
   for(const root of b.nodes.filter(t=>t.fold)){
    if(hidden.has(root.id))continue;
    const todo=[root.id],seen=new Set(todo);
    while(todo.length){
     let id=todo.pop();
-    for(const e of b.edges)if(e.from===id&&!seen.has(e.to)){
-     seen.add(e.to);hidden.add(e.to);todo.push(e.to);
+    for(const child of children.get(id)||[])if(!seen.has(child)){
+     seen.add(child);hidden.add(child);todo.push(child);
     }
    }
   }
@@ -283,7 +293,7 @@ function canvas(p){
    const size=()=>{card.style.width=(n.w||220)+'px';card.style.height=n.h?n.h+'px':'auto';card.classList.toggle('fixed',!!n.h)};size();
    if(n.color)card.style.borderTop='3px solid '+n.color;
    const handle=el('div',card,'dz-resizer');let w,h;
-   drag(handle,(x,y)=>{n.w=clamp(w+x/b.zoom,200,1200);n.h=clamp(h+y/b.zoom,94,1400);size();wires()},update,()=>{checkpoint(b);w=card.offsetWidth;h=card.offsetHeight});
+   drag(handle,(x,y)=>{n.w=clamp(w+x/b.zoom,200,1200);n.h=clamp(h+y/b.zoom,94,1400);size();redrawLines()},update,()=>{checkpoint(b);w=card.offsetWidth;h=card.offsetHeight});
    map.set(n.id,card);card.classList.toggle('focused',n.id===first||selected.has(n.id));
    const move=()=>{card.style.left=n.x+'px';card.style.top=n.y+'px'};move();
    if(n.group&&n.src?.key)el('div',card,'dz-caption',n.group)
@@ -291,7 +301,7 @@ function canvas(p){
    if(n.symbol)grip.textContent=n.symbol+' '+grip.textContent;
    grip.title=grip.textContent;
    if(n.src?.key)icon(head,'show-item','定位到来源',async()=>{if(state.full&&mode==='board'){state.full=false;render()}await jump(n.src)}).classList.add('dz-source');
-   if(b.edges.some(e=>e.from===n.id))icon(head,n.fold?'plus':'minus','折叠或展开分支',()=>{checkpoint(b);n.fold=!n.fold;draw()});
+   if(children.has(n.id))icon(head,n.fold?'plus':'minus','折叠或展开分支',()=>{checkpoint(b);n.fold=!n.fold;draw()});
    icon(head,first===n.id?'unlink':'link',first===n.id?'取消连线':'连线',()=>{
     if(first&&first!==n.id&&b.nodes.some(t=>t.id===first)&&!b.edges.some(t=>t.from===first&&t.to===n.id)){
      checkpoint(b);b.edges.push({id:uid(),from:first,to:n.id});first=null
@@ -302,12 +312,13 @@ function canvas(p){
     if(draft?.n===n){draft.field.focus();return}
     if(draft){finishCard();draw();activeBoard.node(n)?.querySelector('[aria-label="编辑"]')?.click();return}
     const t=input(card,'卡片文字',n.text,true);draft={n,field:t};t.focus();
+    t.oninput=()=>{n.draft=t.value;save()};
     const fmt=icon(head,'options','格式',()=>popupMenu(fmt,pop=>formatTools(menuBuilder(pop),t)));
-    t.onkeydown=e=>{if(e.key==='Escape'){draft=null;draw()}else if(e.ctrlKey&&e.key==='Enter')draw()};
-    const a=row(card);button(a,'保存',draw,'保存','line');button(a,'取消',()=>{draft=null;draw()})
+    t.onkeydown=e=>{if(e.key==='Escape'){delete n.draft;draft=null;draw()}else if(e.ctrlKey&&e.key==='Enter')draw()};
+    const a=row(card);button(a,'保存',draw,'保存','line');button(a,'取消',()=>{delete n.draft;draft=null;draw()})
    });
    icon(head,'cross','移除',()=>{checkpoint(b);b.nodes=b.nodes.filter(t=>t!==n);b.edges=b.edges.filter(t=>t.from!==n.id&&t.to!==n.id);first=null;draw()});
-   if(n.image){const im=el('img',card);im.src=n.image;im.onload=wires}
+   if(n.image){const im=el('img',card);im.onload=redrawLines;im.src=n.image}
    if(cardBody(n))formatted(el('div',card,'body'),cardBody(n));
    if(n.src?.key){
     card.ondblclick=guard(e=>{if(!e.target.closest('button,textarea'))card.querySelector('.dz-source').click()});
@@ -327,7 +338,7 @@ function canvas(p){
      if(target)node(target).classList.add('focused');return;
     }
     if(dx||dy){if(!group.started)checkpoint(b);group.started=true}
-    for(const [t,px,py] of group){const round=v=>b.snap?Math.round(v/12)*12:v;t.x=round(px+dx/b.zoom);t.y=round(py+dy/b.zoom);node(t).style.left=t.x+'px';node(t).style.top=t.y+'px'}wires()},finishMove,e=>{
+    for(const [t,px,py] of group){const round=v=>b.snap?Math.round(v/12)*12:v;t.x=round(px+dx/b.zoom);t.y=round(py+dy/b.zoom);node(t).style.left=t.x+'px';node(t).style.top=t.y+'px'}redrawLines()},finishMove,e=>{
     if(e.target.closest('button'))return false;
     if(e.ctrlKey){if(selected.has(n.id))selected.delete(n.id);else selected.add(n.id);card.classList.toggle('focused',selected.has(n.id));return false}
     stage.focus();reparent=e.altKey;target=null;

@@ -58,10 +58,24 @@ window.runDuzheChecks=async()=>{
    openGrid();const csv=gridCSV(grid);
    check(box.querySelectorAll('tbody textarea').length===6&&csv.includes("'=1+1")&&csv.includes('第 2 页')&&cell.refs.length===1,'gridCSV');
   }finally{state.grids=oldGrids;render('board')}
+  await storeWorkspace(payload,path);
+  await IOUtils.writeUTF8(path,'{corrupt');
+  check((await recoverWorkspace(path)).version===1,'fallback');
+  await storeWorkspace(payload,path);
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
   historyMap.delete(temp.id);await flush();
  }
  return checks;
+};
+
+window.testPanel=async m=>{
+ if(m==='graph')return showGraph('p'+current().key);
+ const g=newGrid();
+ state.grids=[g];state.grid=g.id;
+ const row=await addPaper(g,current());
+ row.cells[g.columns[0].id]={value:'如何保留边界细节？',refs:[source()]};
+ row.cells[g.columns[1].id]={value:'多尺度特征融合'};
+ render('space');state.width.space=58;resize();openGrid();
 };

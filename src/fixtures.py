@@ -6,7 +6,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 import textwrap
 
-root=Path(os.environ["LOCALAPPDATA"])/"DuzheReaderTest05"
+root=Path(os.environ["LOCALAPPDATA"])/"DuzheReaderTest06"
 root.mkdir(exist_ok=True)
 assert root.resolve()==root
 pdfmetrics.registerFont(TTFont("CN",r"C:\Windows\Fonts\msyh.ttc",subfontIndex=0))

@@ -22,7 +22,7 @@ ini=(base/'app/application.ini').read_text().split('[AppUpdate]')[0].replace('zo
 (dest/'app/application.ini').write_text(ini)
 (dest/'distribution').mkdir(exist_ok=True)
 (dest/'distribution/policies.json').write_text(json.dumps({'policies':{'DisableAppUpdate':True,'DisableTelemetry':True,'DisableFirefoxStudies':True}}))
-local='DuzheReaderTest05' if test else 'DuzheReader'
+local='DuzheReaderTest06' if test else 'DuzheReader'
 if test:
  src=Path('src/Launcher.cs').read_text('utf8').replace('DuzheReader',local).replace('||p.MainWindowHandle!=IntPtr.Zero','')
  Path('work/Test.cs').write_text(src,'utf8')
@@ -123,7 +123,7 @@ def patch(k,s):
   once('class="titlebar-icon"', 'class="titlebar-icon" style="background-size:contain;background-repeat:no-repeat;"')
   for id in ['zotero-tb-sync','checkForUpdates','zotero-tb-lookup']:
    once('id="'+id+'"','id="'+id+'" style="display:none !important"')
-  once('ZoteroPane.openAboutDialog();',"alert('读者 1.7.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
+  once('ZoteroPane.openAboutDialog();',"alert('读者 2.0.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
  elif k.endswith('/preferences_advanced.xhtml'):
   once('<groupbox aria-label="&zotero.preferences.dataDir;">','<groupbox hidden="true" aria-label="&zotero.preferences.dataDir;">')
  elif k.endswith(('/zotero/zotero.svg','/zotero/z.svg')):

@@ -58,7 +58,7 @@ function openGrid(){
  const g=grids.find(t=>t.id===state.grid)||grids[0];
  state.grid=g.id;
  const h=row(p,'dz-tools');
- choose(h,grids.map(t=>[t.id,t.name]),g.id,id=>{state.grid=id;openGrid()});
+ choose(h,grids.map(t=>[t.id,t.name]),g.id,id=>{state.grid=id;openGrid()}).style.minWidth='8em';
  const add=icon(h,'plus','添加文献',()=>popupMenu(add,pop=>{
   const m=menuBuilder(pop);
   if(current())m.add('加入当前 PDF',async()=>{await addPaper(g,current());openGrid()});

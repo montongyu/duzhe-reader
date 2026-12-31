@@ -1,6 +1,6 @@
 window.dzErrors=[];
 window.addEventListener('load',async()=>{
- const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest05");
+ const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest06");
  const put=o=>IOUtils.writeUTF8(root+'\\suite.json',JSON.stringify({...o,errors:dzErrors},null,2));
  let res={},D;
  const delay=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -95,8 +95,12 @@ window.addEventListener('load',async()=>{
   }
   if(m==='margin')res.anchors=Array.from(document.querySelectorAll('.dz-side')).map(v=>[v.id,v.hidden,v.style.top]);
   if(m==='compare')res.noCompareHeader=!q('#dz-box .dz-head,#dz-box .dz-tools')&&!q('#dz-compare-menu');
-  let r2=D.compareTarget();
-  res[m]={deck:rect(q('#tabs-deck')),box:rect(q('#dz-box')),page:pdf(r)?.pagesCount,note:rect(q('.dz-side,.dz-float textarea')),board:rect(q('.dz-stage')),editor:rect(q('#dz-box note-editor iframe')),second:rect(r2?._iframe),pages2:pdf(r2)?.pagesCount};
+  let r2=D.compareTarget(),active=Zotero.Reader.getByTabID(Zotero_Tabs.selectedID);
+  if(m==='compare'&&active&&r2)res.reentry=[active,r2].map(reader=>{
+   const v=pdf(reader)?.pdfViewer;
+   return [v?.container.scrollTop,v?.getPageView(0)?.div.getBoundingClientRect().top];
+  });
+  res[m]={deck:rect(q('#tabs-deck')),box:rect(q('#dz-box')),page:pdf(active)?.pagesCount,note:rect(q('.dz-side,.dz-float textarea')),board:rect(q('.dz-stage')),editor:rect(q('#dz-box note-editor iframe')),second:rect(r2?._iframe),pages2:pdf(r2)?.pagesCount};
   await put(res);
  }
  for(let m of ['margin','sticky','editor','study','board','shelf','space','compare'])await run(m);
@@ -147,6 +151,10 @@ window.addEventListener('load',async()=>{
  D.state.link=true;await delay(350);
  viewer.container.scrollTop=.35*(viewer.container.scrollHeight-viewer.container.clientHeight);
  await delay(530);res.scrollSync=Math.abs(progress(viewer)-progress(other))<.015&&progress(other)>.1;
+ D.state.docs[a.key].anchors={[second.key]:[[.45,.65]]};
+ viewer.container.scrollTop=.45*(viewer.container.scrollHeight-viewer.container.clientHeight);
+ await delay(530);res.manualSync=Math.abs(progress(other)-.65)<.015;
+ delete D.state.docs[a.key].anchors;
  D.state.link=false;D.state.linkZoom=true;await delay(350);
  const originalZoom=viewer.currentScaleValue,otherZoom=other.currentScaleValue;
  viewer.currentScale=1.32;await delay(650);
@@ -184,6 +192,9 @@ window.addEventListener('load',async()=>{
   try{
    const p=root+'\\request.txt';if(await IOUtils.exists(p)){
     let m=(await IOUtils.readUTF8(p)).trim();await IOUtils.remove(p);
+    if(m==='grid'||m==='graph'){
+     await Zotero.Reader.open(a.id);await delay(900);await window.testPanel(m);
+    }
     if(m==='library'){Zotero_Tabs.select('zotero-pane');await delay(600);D.render('sticky');await delay(500);res.last=sizes();await put(res)}
     if(m==='matrix'){res.narrow=await libraryMatrix();D.render('sticky');await put(res)}
     if(m==='read'){await Zotero.Reader.open(a.id);await delay(850);await run('margin')}

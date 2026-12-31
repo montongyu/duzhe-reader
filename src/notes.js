@@ -40,8 +40,8 @@ function hookSelection(){
    btn.onmouseleave=()=>btn.style.background='transparent';
    btn.addEventListener('click',guard(async()=>{
     if(id==='grid'){grid.chooseColumn();return}
-    if(T.selectedID!==r.tabID){T.select(r.tabID);await later(520)}
-    if(id==='editor'){editor.getCurrentInstance().insertAnnotations([{...a,attachmentItemID:r.itemID}]);return}
+    if(id!=='editor'&&!(id==='board'&&activeBoard)&&T.selectedID!==r.tabID){T.select(r.tabID);await later(520)}
+    if(id==='editor'){editor?.getCurrentInstance()?.insertAnnotations([{...a,attachmentItemID:r.itemID}]);return}
     if(id==='board'){if(!activeBoard)render('board');const n=insert(data);activeBoard?.center(n)}
     else addNote(data,id);
    }));line.append(btn);
@@ -176,8 +176,9 @@ function margin(p){
     const g=geometry(n.src),b=x.getBoundingClientRect();
     const pg=pdf()?.pdfViewer.getPageView(n.src.page);if(!g||!pg)continue;
     const a=pg.viewport.convertToViewportPoint(n.src.rect[2],n.src.rect[3]);
-    const left=g.left+a[0],dx=b.left-left,dy=b.top+14-y;
-    if(dx>0&&y>top&&y<window.innerHeight&&b.top>=top){connector.hidden=false;
+    const other=pg.viewport.convertToViewportPoint(n.src.rect[0],n.src.rect[1]);
+    const left=g.left+(isLeft()?Math.min(a[0],other[0]):Math.max(a[0],other[0])),dx=(isLeft()?b.right:b.left)-left,dy=b.top+14-y;
+    if(Math.abs(dx)>0&&y>top&&y<window.innerHeight&&b.top>=top){connector.hidden=false;
      Object.assign(connector.style,{left:left+'px',top:y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})}
    }
   }
@@ -243,6 +244,7 @@ async function editNote(p){
  };
  if(note)attachNote(note);
  else{
+  list.style.overflow='auto';
   const add=button(list,'新建阅读笔记',create,'新建阅读笔记','item');add.id='dz-create-note';
   for(const [key,name] of opts.slice(1))button(list,name,()=>attachNote(byKey(key)),name,'item');
  }

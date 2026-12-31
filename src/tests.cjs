@@ -7,7 +7,7 @@ const b={id:'b',x:0,y:0,zoom:1,nodes:[],edges:[]},board=()=>b;
 insert({text:'draft'});undo(b);assert.equal(b.nodes.length,0);
 undo(b,true);assert.equal(b.nodes[0].text,'draft');
 `);
-console.log('Local tests OK');
+
 
 test(['mind'],`
 const nodes=Array.from({length:5000},(_,id)=>({id}));
@@ -29,3 +29,12 @@ addEvidence(cell,{text:'q',src:{page:5,key:'TESTPDF1'}});
 const csv=gridCSV({columns:[{name:'A',id:'k'}],rows:[{title:'=SUM(1)',cells:{k:cell}}]});
 assert.ok(csv.includes("'=SUM(1)")&&csv.includes('""y""')&&csv.includes('page 5'));
 `);
+
+test(['library'],`
+const state={docs:{},preference:'dual'},loaded=true,label=a=>a.title;
+const items=Array.from({length:20000},(_,id)=>({id,key:'p'+id,attachmentFilename:id%2?'dual language.pdf':'paper.pdf',title:'test',attachmentContentType:'application/pdf',isAttachment:()=>true}));
+const result=rank({key:'parent'},items);
+assert.ok(result[0].id%2===1&&result[9999].id%2===1&&result[10000].id%2===0);
+assert.equal(items[0].id,0);
+`);
+console.log('Local tests OK including 5000 nodes and 20000 mock attachment records');
