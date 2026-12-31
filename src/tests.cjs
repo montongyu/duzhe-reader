@@ -21,3 +21,11 @@ test(['dock'],`
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 for(let i=0;i<=100;i++){const x=i/100,ps=[[.1,.25],[.6,.7]];assert.ok(Math.abs(x-remap(remap(x,ps,false),ps,true))<1e-8)}
 `);
+
+test(['grid'],`
+const save=()=>{},citation=s=>'page '+s.page;
+const cell={value:'x,"y"'};
+addEvidence(cell,{text:'q',src:{page:5,key:'TESTPDF1'}});
+const csv=gridCSV({columns:[{name:'A',id:'k'}],rows:[{title:'=SUM(1)',cells:{k:cell}}]});
+assert.ok(csv.includes("'=SUM(1)")&&csv.includes('""y""')&&csv.includes('page 5'));
+`);

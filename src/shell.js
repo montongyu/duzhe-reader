@@ -265,7 +265,8 @@ async function boot(){
   if(lastTab!==T.selectedID||key!==prevItem){
    lastTab=T.selectedID;prevItem=key;prevPage=-1;
    if(key){let a=current();docInfo(a).last=Date.now();if(a.parentItem)docInfo(a.parentItem).lastKey=key;save()}
-   if(mode&&!(mode==='board'&&state.full))render();
+   if(mode==='space'&&box.firstChild?.dataset.grid)openGrid();
+   else if(mode&&!(mode==='board'&&state.full))render();
   }
   if(key&&pdf()?.pagesCount&&page()!==prevPage){
    prevPage=page();Object.assign(docInfo(),{page:prevPage,total:pdf().pagesCount});save();

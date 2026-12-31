@@ -30,6 +30,8 @@ function hookSelection(){
   const line=doc.createElement('div');
   line.style.cssText='display:flex;gap:2px;justify-content:center;padding:2px 4px';
   const actions=[['页边笔记','margin'],['便利贴','sticky'],['放入画布','board']];
+  const grid=box?.firstChild?.dataset.grid&&gridCitation(data);
+  if(grid)actions.push(['加入表格','grid']);
   if(editor?.getCurrentInstance())actions.push(['插入笔记','editor']);
   for(const [name,id] of actions){
    const btn=doc.createElement('button');btn.textContent=name;
@@ -37,6 +39,7 @@ function hookSelection(){
    btn.onmouseenter=()=>btn.style.background='var(--fill-quinary,rgba(128,128,128,.14))';
    btn.onmouseleave=()=>btn.style.background='transparent';
    btn.addEventListener('click',guard(async()=>{
+    if(id==='grid'){grid.chooseColumn();return}
     if(T.selectedID!==r.tabID){T.select(r.tabID);await later(520)}
     if(id==='editor'){editor.getCurrentInstance().insertAnnotations([{...a,attachmentItemID:r.itemID}]);return}
     if(id==='board'){if(!activeBoard)render('board');const n=insert(data);activeBoard?.center(n)}

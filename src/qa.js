@@ -49,6 +49,15 @@ window.runDuzheChecks=async()=>{
   }finally{
    await result.root.eraseTx({deleteItems:true});
   }
+  const oldGrids=state.grids,grid=newGrid();
+  try{
+   state.grids=[grid];
+   const r=await addPaper(grid,current());
+   const cell=r.cells[grid.columns[0].id]={value:'=1+1'};
+   await cellDrop(cell,{getData(t){return t==='zotero/annotation'?JSON.stringify([{attachmentItemID:current().id,text:'abc',position:{pageIndex:1}}]):''}});
+   openGrid();const csv=gridCSV(grid);
+   check(box.querySelectorAll('tbody textarea').length===6&&csv.includes("'=1+1")&&csv.includes('第 2 页')&&cell.refs.length===1,'gridCSV');
+  }finally{state.grids=oldGrids;render('board')}
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);

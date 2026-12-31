@@ -122,3 +122,10 @@
 .dz-graph span{position:absolute;top:50%;left:50%;width:35%;height:1px;transform-origin:0 0;background:var(--fill-tertiary)}
 .dz .dz-graph button{position:absolute;left:50%;top:50%;width:31%;transform:translate(-50%,-50%);padding:5px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:var(--material-border);background:var(--bg)}
 .dz .dz-graph button:hover,.dz .dz-graph button[aria-pressed=true]{color:var(--color-accent);background:var(--material-sidepane)}
+.dz-grid{flex:1;overflow:auto;min-height:0;min-width:0}
+.dz-grid table{border-spacing:0;table-layout:fixed;width:max-content;font:inherit}
+.dz-grid :is(td,th){border-right:var(--material-border);border-bottom:var(--material-border);width:185px;max-width:185px;min-width:185px;padding:4px;vertical-align:top}
+.dz-grid th{position:sticky;top:0;z-index:1;background:var(--material-toolbar)}
+.dz-grid :is(td,th):first-child{position:sticky;left:0;background:var(--bg)}
+.dz-grid th:first-child{z-index:2}
+.dz-grid textarea{width:100%;min-height:78px;resize:vertical}

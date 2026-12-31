@@ -1,0 +1,145 @@
+function newGrid(name='论文对比'){
+ return {name,id:uid(),columns:['研究问题','方法','数据集','指标','结果','局限'].map(name=>({id:uid(),name})),rows:[]};
+}
+function gridCSV(g){
+ const esc=s=>{let v=String(s??'');if(/^\s*[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replaceAll('"','""')+'"'};
+ const lines=[['文献','作者','年份',...g.columns.flatMap(c=>[c.name,c.name+' · 来源'])]];
+ for(const r of g.rows)lines.push([r.title,r.author,r.year,...g.columns.flatMap(c=>{
+  const cell=r.cells[c.id];return [cell?.value,(cell?.refs||[]).map(citation).join(' / ')];
+ })]);
+ return '\uFEFF'+lines.map(a=>a.map(esc).join(',')).join('\r\n');
+}
+async function addPaper(g,item){
+ const file=isPDF(item)?item:await item?.getBestAttachment?.();
+ if(!isPDF(file))throw Error('该条目没有 PDF');
+ const parent=file.parentItem||file;
+ await Z.Items.loadDataTypes([parent],['itemData','creators']);
+ const r={src:{key:file.key,page:0},title:label(parent),year:parent.getField('date')?.match(/\d{4}/)?.[0]||'',author:parent.getCreators().map(c=>c.lastName).join(', '),cells:{}};
+ if(!g.rows.some(t=>t.src.key===file.key))g.rows.push(r);
+ save();return r;
+}
+function addEvidence(cell,data){
+ if(!data)return;
+ cell.value=[cell.value,data.text].filter(Boolean).join('\n');
+ if(data.src?.key)(cell.refs??=[]).push({...data.src});
+ save();
+}
+async function cellDrop(cell,dt){
+ const raw=dt.getData('zotero/annotation');
+ if(raw){
+  for(const a of JSON.parse(raw)){
+   const file=Z.Items.get(+a.attachmentItemID)||current();if(!isPDF(file))continue;
+   addEvidence(cell,{text:[a.text,a.comment].filter(Boolean).join('\n'),src:{key:file.key,page:a.position?.pageIndex||0,ann:a.id||a.key,rect:a.position?.rects?.[0]}});
+  }
+ }else{
+  const note=dt.getData('application/x-duzhe-note');
+  const n=note&&(await noteIndex()).find(n=>n.id===note);
+  if(n)addEvidence(cell,{text:[n.quote,n.text].filter(Boolean).join('\n'),src:n.src});
+  else if(dt.getData('text/plain'))addEvidence(cell,{text:dt.getData('text/plain')});
+ }
+}
+function gridCitation(data){
+ const grid=state.grids?.find(t=>t.id===state.grid);if(!grid||!data?.src?.key)return;
+ const target=grid.rows.find(r=>r.src.key===data.src.key);
+ if(!target)return;
+ return {grid,target,chooseColumn(){
+  popupMenu(bar,pop=>{
+   const m=menuBuilder(pop);
+   for(const col of grid.columns)m.add(col.name,()=>{
+    addEvidence(target.cells[col.id]??={value:''},data);openGrid();
+   });
+  });
+ }};
+}
+function openGrid(){
+ if(mode!=='space')render('space');
+ const p=box.firstChild;p.replaceChildren();p.dataset.grid='true';
+ const grids=state.grids??=[newGrid()];
+ const g=grids.find(t=>t.id===state.grid)||grids[0];
+ state.grid=g.id;
+ const h=row(p,'dz-tools');
+ choose(h,grids.map(t=>[t.id,t.name]),g.id,id=>{state.grid=id;openGrid()});
+ const add=icon(h,'plus','添加文献',()=>popupMenu(add,pop=>{
+  const m=menuBuilder(pop);
+  if(current())m.add('加入当前 PDF',async()=>{await addPaper(g,current());openGrid()});
+  m.add('从文库选择…',()=>{
+   p.replaceChildren();const t=row(p,'dz-tools');
+   icon(t,'cross','返回表格',openGrid);
+   guard(paperList)(p,async a=>{await addPaper(g,a);openGrid()});
+  });
+ }));
+ const opts=icon(h,'options','表格选项',()=>popupMenu(opts,pop=>{
+  const m=menuBuilder(pop);
+  m.add('新增列…',()=>{const name=prompt('列名');if(name){g.columns.push({id:uid(),name});openGrid()}});
+  m.add('新建表格…',()=>{const name=prompt('表格名称');if(name){const t=newGrid(name);grids.push(t);state.grid=t.id;openGrid()}});
+  m.add('重命名…',()=>{const name=prompt('表格名称',g.name);if(name){g.name=name;openGrid()}});
+  m.add('恢复上一项移除',()=>{if(g.trash){g[g.trash.key].splice(g.trash.index,0,g.trash.value);delete g.trash;openGrid()}}).disabled=!g.trash;
+  m.add('导出 CSV…',async()=>{const path=await pick('保存对比表','csv',g.name+'.csv');if(path)await IOUtils.writeUTF8(path,gridCSV(g))});
+ }));
+ const field=input(h,'筛选');field.oninput=draw;
+ icon(h,'cross','返回工作区',()=>render('space'));
+ const area=el('div',p,'dz-grid');
+ function remove(key,index){
+  if(!confirm('从表中移除该项？可以在表格选项恢复上一次移除。'))return;
+  const [value]=g[key].splice(index,1);g.trash={key,index,value};openGrid();
+ }
+ area.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'};
+ area.ondrop=guard(async e=>{
+  e.preventDefault();e.stopPropagation();
+  const ids=e.dataTransfer.getData('zotero/item');
+  if(ids)for(const id of ids.split(','))await addPaper(g,Z.Items.get(+id));
+  draw();
+ });
+ function draw(){
+  area.replaceChildren();const table=el('table',area),head=el('tr',el('thead',table));
+  el('th',head,'','文献');
+  for(const [i,c] of g.columns.entries()){
+   const th=el('th',head);
+   const b=button(th,c.name,()=>popupMenu(b,pop=>{
+    const m=menuBuilder(pop);
+    m.add('重命名列…',()=>{const name=prompt('列名',c.name);if(name){c.name=name;openGrid()}});
+    if(i)m.add('左移',()=>{g.columns.splice(i-1,0,...g.columns.splice(i,1));openGrid()});
+    m.add('移除列',()=>remove('columns',i));
+   }));
+  }
+  const body=el('tbody',table);
+  for(const [i,r] of g.rows.entries()){
+   if(![r.title,r.author,r.year,...g.columns.map(c=>r.cells[c.id]?.value)].join(' ').toLowerCase().includes(field.value.toLowerCase()))continue;
+   const tr=el('tr',body),first=el('td',tr);
+   button(first,[r.title,r.author,r.year].filter(Boolean).join(' · '),()=>jump(r.src),r.title,'item');
+   icon(first,'cross','从表中移除',()=>remove('rows',i));
+   for(const c of g.columns){
+    const td=el('td',tr),cell=r.cells[c.id]??={value:''};
+    const t=input(td,c.name,cell.value,true);
+    t.oninput=()=>{cell.value=t.value;save()};
+    td.ondrop=guard(async e=>{
+     if(e.dataTransfer.getData('zotero/item'))return;
+     e.stopPropagation();e.preventDefault();await cellDrop(cell,e.dataTransfer);draw();
+    });
+    const plus=icon(td,'link','添加引用',()=>popupMenu(plus,pop=>{
+     const m=menuBuilder(pop);
+     if(current())m.add('引用当前页或选文',()=>{addEvidence(cell,selection()||{src:source()});draw()});
+     m.add('从笔记库选择…',async()=>{
+      const notes=await noteIndex();if(!p.isConnected)return;
+      p.replaceChildren();const h=row(p,'dz-tools'),q=input(h,'搜索引文');
+      icon(h,'cross','返回',openGrid);const list=el('div',p,'dz-scroll');
+      function show(){
+       list.replaceChildren();
+       for(const n of notes){
+        const text=[n.quote,n.text].filter(Boolean).join('\n'),label=citation(n.src)+' · '+text;
+        if(label.toLowerCase().includes(q.value.toLowerCase()))button(list,label,()=>{addEvidence(cell,{text,src:n.src});openGrid()},label,'item');
+       }
+      }
+      q.oninput=show;show();
+     });
+    }));
+    for(const [j,src] of (cell.refs||[]).entries()){
+     const b=button(td,'['+(j+1)+']',()=>jump(src),citation(src));
+     b.oncontextmenu=e=>popupMenu(b,pop=>menuBuilder(pop).add('移除引用',()=>{cell.refs.splice(j,1);draw();save()}),e);
+    }
+   }
+  }
+  save();
+ }
+ draw();
+}

@@ -145,6 +145,7 @@ async function restore(entry){
 function spaces(p){
  const s=el('div',p,'dz-scroll');let h=row(s);
  el('b',h,'dz-grow','工作区');
+ icon(h,'input-dual','论文对比表',openGrid);
  icon(h,'related','关联与反向引用',()=>showGraph());
  icon(h,'plus','保存当前布局',()=>{let name=prompt('工作区名称',modeLabels[state.previous]||'文献精读');if(name){saveSpace(name);render()}});
  for(const a of state.spaces){
