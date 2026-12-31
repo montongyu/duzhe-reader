@@ -99,3 +99,11 @@
 .dz-float img{display:block;max-width:100%;max-height:140px}
 .dz-float small{color:#444b56}
 .zotero-menuitem-sync,[command="cmd_zotero_addByIdentifier"],[command="cmd_zotero_newStandaloneLinkedFileAttachment"],[command="cmd_zotero_newChildLinkedFileAttachment"]{display:none!important}
+
+.dz-connector{position:fixed;height:1px;transform-origin:left center;background:var(--color-accent);pointer-events:none;z-index:520}
+.dz-linked{outline:2px solid var(--color-accent)}
+.dz-preview{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;cursor:text;padding:4px 2px}
+.dz-tags{color:var(--color-accent)}
+.dz-float .dz-row{flex-wrap:nowrap}
+.dz-float{min-width:245px}
+.dz-float textarea{resize:vertical}

@@ -147,13 +147,18 @@ function spaces(p){
   icon(t,'trash','删除工作区',()=>{if(confirm('仅移除此布局？文献和笔记都会保留。')){state.spaces=state.spaces.filter(t=>t!==a);render()}});
  }
  const tools=row(s,'dz-index');el('b',tools,'dz-grow','笔记库');
- const field=input(s,'按笔记内容筛选');field.style.width='100%';
+ const trash=icon(tools,'trash','恢复已删除笔记',()=>popupMenu(trash,pop=>{
+  const m=menuBuilder(pop);
+  if(!state.noteTrash?.length)m.add('回收站为空',()=>{}).disabled=true;
+  for(const n of state.noteTrash||[])m.add('恢复 · '+(n.text||n.quote||citation(n.src)).slice(0,48),()=>{recoverNote(n);render()});
+ }));
+ const field=input(s,'按笔记内容或标签筛选');field.style.width='100%';
  const section=el('div',s);let indexed=state.notes;noteIndex().then(a=>{indexed=a;if(s.isConnected)draw()}).catch(report);
  function draw(){
   section.replaceChildren();
   for(const n of indexed.slice().reverse()){
-   const t=[n.text,n.quote,citation(n.src)].filter(Boolean).join(' · ');
-   if(t.includes(field.value))button(section,t.slice(0,140),async()=>{await jump(n.src);render('margin')},t,'item');
+   const t=[(n.layout||n).tags,n.text,n.quote,citation(n.src)].filter(Boolean).join(' · ');
+   if(t.toLowerCase().includes(field.value.toLowerCase()))button(section,t.slice(0,140),async()=>{await jump(n.src);render('margin')},t,'item');
   }
  }
  field.oninput=draw;draw();

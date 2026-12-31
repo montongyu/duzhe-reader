@@ -81,7 +81,7 @@ function entries(a=current()){
 }
 function noteText(id){
  if(id?.startsWith('a-'))return byKey(id.slice(2))?.annotationComment;
- return state.notes.find(n=>n.id===id)?.text;
+ return state.notes.find(n=>n.id===id)?.text??state.noteTrash?.find(n=>n.id===id)?.text;
 }
 function card(n,p,sticky=false){
  let d=n.layout||n;
@@ -109,14 +109,29 @@ function card(n,p,sticky=false){
  color.style.color=safeColor(d.tint||n.color);
  icon(h,'related','引用到画布',async()=>{let image=n.it&&(await Z.Annotations.toJSON(n.it)).image;insert({note:n.id,src:n.src,text:n.quote,image});toast('已引用到「'+board().name+'」')});
  icon(h,d.fold?'plus':'minus','折叠或展开',()=>{d.fold=!d.fold;render()});
- if(!n.it)icon(h,'cross','删除',()=>{if(n.text&&!confirm('删除此笔记？画布会保留一份文字副本。'))return;
-  for(const b of state.boards)for(const t of b.nodes)if(t.note===n.id){t.text=[t.text,n.text].filter(Boolean).join('\n');delete t.note}
-  state.notes=state.notes.filter(a=>a.id!==n.id);render()});
+ if(!n.it)icon(h,'cross','移至笔记回收站',()=>{archiveNote(n);render()});
  if(!d.fold){
   if(n.quote)el('small',x,'',n.quote);
   if(n.it?.annotationType==='image')Z.Annotations.toJSON(n.it).then(a=>{if(x.isConnected&&a.image)el('img',x).src=a.image}).catch(report);
   let t=input(x,'写下想法…',n.text,true);
-  t.oninput=()=>{n.text=t.value;if(!n.it)save()};
+  const preview=el('div',x,'dz-preview');
+  function previewText(){
+   const show=!!n.text&&/[*_$]|\x60/.test(n.text);
+   t.hidden=show;preview.hidden=!show;if(show)formatted(preview,n.text);
+  }
+  preview.onclick=()=>{t.hidden=false;t.focus()};
+  t.onfocus=()=>{preview.hidden=true;t.hidden=false};
+  let stamp=0;
+  t.oninput=()=>{if(Date.now()-stamp>3000)rememberNote(n);stamp=Date.now();n.text=t.value;save()};
+  t.onblur=()=>{stamp=0;previewText()};previewText();
+  if(d.image)el('img',x).src=d.image;
+  if(d.tags)el('small',x,'dz-tags',d.tags);
+  const more=icon(h,'options','笔记选项',()=>popupMenu(more,pop=>noteTools(menuBuilder(pop),n,t)));
+  if(sticky&&d.height)t.style.height=d.height+'px';
+  if(sticky){
+   const sizing=new ResizeObserver(()=>{if(t.clientHeight&&d.height!==t.offsetHeight){d.height=t.offsetHeight;save()}});
+   sizing.observe(t);cleanup.push(()=>sizing.disconnect());
+  }
   if(n.it){
    t.readOnly=!!n.it.annotationIsExternal;
    t.onchange=guard(async()=>{if(!t.readOnly){n.it.annotationComment=t.value;await n.it.saveTx();toast('批注已保存')}});
@@ -129,13 +144,23 @@ function margin(p){
  const list=entries(a),cards=list.map(n=>[card(n,pane),n]);
  pane.oncontextmenu=e=>{if(e.target===pane)popupMenu(pane,pop=>menuBuilder(pop).add('新建页边笔记',()=>addNote()),e)};
  const signature=ns=>JSON.stringify(ns.map(n=>[n.id,n.it?n.text:'',n.quote,n.color,n.src.rect]));
- let fingerprint=signature(list);
+ let fingerprint=signature(list),highlight;
+ const connector=el('div',document.documentElement,'dz-connector');connector.hidden=true;
+ cleanup.push(()=>connector.remove());
  let i=0;
  function update(){
   if(!pane.isConnected)return;
   if(++i%12===0&&current()===a&&signature(entries(a))!==fingerprint&&!pane.contains(document.activeElement)){render();return}
   const top=pane.getBoundingClientRect().top;
   let bottom=8;
+  const selected=reader()?._internalReader?._state?.selectedAnnotationIDs?.[0];
+  if(selected!==highlight){
+   highlight=selected;
+   const target=selected&&$('a-'+selected);
+   if(target){target.classList.add('dz-linked');setTimeout(()=>target.classList.remove('dz-linked'),1600);
+    setTimeout(()=>{if(target.isConnected)target.scrollIntoView({block:'nearest'})},150)}
+  }
+  connector.hidden=true;
   const arranged=cards.map(([x,n])=>({x,n,y:geometry(n.src)?.anchor})).sort((a,b)=>a.y-b.y);
   for(const {x,n,y} of arranged){
    let yy=y-top;
@@ -144,6 +169,14 @@ function margin(p){
    if(!show)continue;
    yy=Math.max(bottom,Number.isFinite(yy)?yy:8);
    x.style.top=Math.round(yy)+'px';bottom=yy+x.offsetHeight+9;
+   if(n.src.rect&&(x.matches(':hover')||x.contains(document.activeElement)||highlight&&highlight===n.src.ann)){
+    const g=geometry(n.src),b=x.getBoundingClientRect();
+    const pg=pdf()?.pdfViewer.getPageView(n.src.page);if(!g||!pg)continue;
+    const a=pg.viewport.convertToViewportPoint(n.src.rect[2],n.src.rect[3]);
+    const left=g.left+a[0],dx=b.left-left,dy=b.top+14-y;
+    if(dx>0&&y>top&&y<window.innerHeight&&b.top>=top){connector.hidden=false;
+     Object.assign(connector.style,{left:left+'px',top:y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})}
+   }
   }
  }
  update();const t=setInterval(guard(update),130);cleanup.push(()=>clearInterval(t));
@@ -151,7 +184,8 @@ function margin(p){
 function stickies(){
  box.style.display='none';split.style.display='none';
  const layer=el('div',document.documentElement,'dz-layer');
- const cards=entries().map((n,i)=>{
+ const notes=entries(),item=current();
+ const cards=notes.map((n,i)=>{
   let d=n.layout||n,x=card(n,layer,true);
   x.style.width=(d.width||246)+'px';
   let gx,gy;
@@ -171,7 +205,11 @@ function stickies(){
   }
   return position;
  });
- let t=setInterval(()=>cards.forEach(f=>f()),100);
+ let rounds=0;
+ let t=setInterval(guard(()=>{
+  if(++rounds%12===0&&current()===item&&!layer.contains(document.activeElement)&&entries(item).map(n=>n.id).join()!==notes.map(n=>n.id).join()){render();return}
+  cards.forEach(f=>f());
+ }),120);
  cleanup.push(()=>{clearInterval(t);layer.remove()});
 }
 let editorMenu=null;

@@ -13,6 +13,11 @@ window.runDuzheChecks=async()=>{
   input.value='saved';input.dispatchEvent(new Event('input'));
   render('margin');check(first.text==='saved','finishCardOnSwitch');
   render('board');undo(temp);check(temp.nodes[0].text==='draft','undoDraft');
+  const note=addNote();rememberNote(note);note.text='QA';archiveNote(note);recoverNote(note);
+  check(state.notes.includes(note)&&note.versions[0].text==='','noteRecovery');
+  state.notes=state.notes.filter(n=>n!==note);
+  const preview=document.createElementNS(H,'div');formatted(preview,'**test** $x^2$');
+  check(preview.querySelector('strong')&&preview.querySelector('math'),'offlineMath');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
