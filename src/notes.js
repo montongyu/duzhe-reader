@@ -1,0 +1,208 @@
+function frame(r=reader()){return r?._iframeWindow?.wrappedJSObject?.document.querySelector('iframe')}
+function geometry(src,r=reader()){
+ try{
+  const pg=pdf(r)?.pdfViewer?.getPageView(src.page), node=pg?.div;
+  if(!node)return;
+  const outer=r._iframe.getBoundingClientRect(),inner=frame(r).getBoundingClientRect(),b=node.getBoundingClientRect();
+  const a=src.rect?[...pg.viewport.convertToViewportPoint(src.rect[0],src.rect[1]),...pg.viewport.convertToViewportPoint(src.rect[2],src.rect[3])]:[0,0,0,0];
+  const top=outer.top+inner.top+b.top,left=outer.left+inner.left+b.left;
+  return {x:left+(src.fx??.55)*b.width,y:top+(src.fy??.12)*b.height,top,left,w:b.width,h:b.height,
+   anchor:src.rect?top+Math.min(a[1],a[3]):top+(src.fy??.12)*b.height};
+ }catch(e){if(window.dzErrors&&dzErrors.length<5)dzErrors.push(String(e)+' '+e.stack)}
+}
+function selection(r=reader()){
+ try{
+  const fr=frame(r),sel=fr.contentWindow.getSelection(),txt=sel.toString().trim();
+  if(!txt||!sel.rangeCount)return;
+  const range=sel.getRangeAt(0),b=range.getClientRects()[0];
+  let p=sel.anchorNode?.parentElement?.closest('.page'),idx=Number(p?.dataset.pageNumber)-1;
+  if(!p||!b||idx<0)return;
+  const pg=pdf(r).pdfViewer.getPageView(idx),pb=p.getBoundingClientRect();
+  let q=pg.viewport.convertToPdfPoint(b.left-pb.x,b.top-pb.y),v=pg.viewport.convertToPdfPoint(b.right-pb.x,b.bottom-pb.y);
+  return {text:txt,src:{key:r._item.key,page:idx,rect:[Math.min(q[0],v[0]),Math.min(q[1],v[1]),Math.max(q[0],v[0]),Math.max(q[1],v[1])],fy:(b.top-pb.top)/pb.height}};
+ }catch{}
+}
+function hookSelection(){
+ const popup=guard(({reader:r,doc,params,append})=>{
+  if(r._window!==window||!r.tabID||!isPDF(r._item)||!params.annotation?.text)return;
+  const a=JSON.parse(JSON.stringify(params.annotation));
+  const data={text:a.text,src:{key:r._item.key,page:a.position.pageIndex,rect:a.position.rects?.[0]}};
+  const line=doc.createElement('div');
+  line.style.cssText='display:flex;gap:2px;justify-content:center;padding:2px 4px';
+  const actions=[['页边笔记','margin'],['便利贴','sticky'],['放入画布','board']];
+  if(editor?.getCurrentInstance())actions.push(['插入笔记','editor']);
+  for(const [name,id] of actions){
+   const btn=doc.createElement('button');btn.textContent=name;
+   btn.style.cssText='background:transparent;border:0;color:inherit;font:inherit;padding:4px 6px;border-radius:4px';
+   btn.onmouseenter=()=>btn.style.background='var(--fill-quinary,rgba(128,128,128,.14))';
+   btn.onmouseleave=()=>btn.style.background='transparent';
+   btn.addEventListener('click',guard(async()=>{
+    if(T.selectedID!==r.tabID){T.select(r.tabID);await later(520)}
+    if(id==='editor'){editor.getCurrentInstance().insertAnnotations([{...a,attachmentItemID:r.itemID}]);return}
+    if(id==='board'){if(!activeBoard)render('board');const n=insert(data);activeBoard?.center(n)}
+    else addNote(data,id);
+   }));line.append(btn);
+  }
+  append(line);
+ });
+ const context=guard(({reader:r,params,append})=>{
+  if(r._window!==window||!isPDF(r._item))return;
+  const ids=Array.from(params.ids||[]);
+  append({label:'引用到读者画布',onCommand:guard(async()=>{
+   for(const key of ids){
+    const it=byKey(key);if(!it?.isAnnotation())continue;
+    const a=await Z.Annotations.toJSON(it);
+    let n=insert({text:a.text,note:'a-'+key,image:a.image,src:{key:r._item.key,ann:key,page:a.position.pageIndex,rect:a.position.rects?.[0]}});
+    if(!activeBoard)render('board');activeBoard?.center(n);
+   }
+  })});
+ });
+ for(const [name,fn] of [['renderTextSelectionPopup',popup],['createAnnotationContextMenu',context]]){
+  Z.Reader.registerEventListener(name,fn);
+  window.addEventListener('unload',()=>Z.Reader.unregisterEventListener(name,fn),{once:true});
+ }
+}
+function addNote(provided,kind){
+ const a=current();if(!a)return toast('请先打开 PDF');
+ const sel=provided?.src?provided:selection(),src=sel?.src||source(),g=geometry(src);
+ if(!sel&&g)src.fy=clamp((window.innerHeight*.4-g.top)/g.h,.05,.92);
+ const n={id:uid(),text:'',quote:sel?.text||'',src,color:'#ffce55',created:Date.now()};
+ state.notes.push(n);render(kind||(mode==='sticky'?'sticky':'margin'));
+ setTimeout(()=>$(n.id)?.querySelector('textarea')?.focus(),100);return n;
+}
+function entries(a=current()){
+ let list=state.notes.filter(n=>n.src.key===a.key);
+ const anns=a.getAnnotations().map(it=>{
+  let p=JSON.parse(it.annotationPosition);
+  let o=state.ann??={};let d=o[it.key]??={};
+  return {id:'a-'+it.key,src:{key:a.key,page:p.pageIndex,rect:p.rects?.[0],ann:it.key},quote:['highlight','underline'].includes(it.annotationType)?it.annotationText||'':'',color:it.annotationColor,text:it.annotationComment||'',it,layout:d};
+ });
+ return [...list,...anns].sort((a,b)=>a.src.page-b.src.page);
+}
+function noteText(id){
+ if(id?.startsWith('a-'))return byKey(id.slice(2))?.annotationComment;
+ return state.notes.find(n=>n.id===id)?.text;
+}
+function card(n,p,sticky=false){
+ let d=n.layout||n;
+ const x=el('div',p,sticky?'dz-float':'dz-card dz-side');x.id=n.id;
+ if(!sticky&&n.src.rect){
+  x.onmouseenter=()=>{const g=geometry(n.src);if(!g)return;
+   let pg=pdf()?.pdfViewer?.getPageView(n.src.page);
+   const [x1,y1,x2,y2]=n.src.rect;
+   const [a,b]=pg.viewport.convertToViewportPoint(x1,y1),[c,d]=pg.viewport.convertToViewportPoint(x2,y2);
+   let mark=el('div',document.documentElement,'dz-mark');
+   mark.style.cssText='position:fixed;pointer-events:none;z-index:511;background:#6f9afb50;outline:1px solid #417ddd;left:'+(g.left+Math.min(a,c))+'px;top:'+(g.top+Math.min(b,d))+'px;width:'+Math.abs(a-c)+'px;height:'+Math.abs(b-d)+'px';
+   const clear=()=>mark.remove();setTimeout(clear,1350);x.onmouseleave=clear;
+  }
+ }
+ const h=row(x),safeColor=c=>/^#[\da-f]{6}$/i.test(c)?c:'#ffce55';
+ let paint=()=>{
+  const c=safeColor(d.tint||n.color);
+  if(sticky)x.style.background='color-mix(in srgb,'+c+' 30%,white)';
+  else x.style.borderLeftColor=c;
+ };paint();
+ if(sticky)el('span',h,'dz-handle','⠿').title='拖动贴纸';
+ let go=button(h,'第 '+(n.src.page+1)+' 页',()=>jump(n.src),'定位到论文');
+ go.draggable=true;go.ondragstart=e=>{e.dataTransfer.setData('text/plain',n.text||n.quote);e.dataTransfer.setData('application/x-duzhe-note',n.id)};
+ let color=button(h,'●',()=>{let colors=['#ffce55','#77ceae','#6ca8ff','#ee83a6','#ab94ec'];d.tint=colors[(colors.indexOf(d.tint||n.color)+1)%colors.length];paint();color.style.color=d.tint;save()},'更换颜色');
+ color.style.color=safeColor(d.tint||n.color);
+ icon(h,'related','引用到画布',async()=>{let image=n.it&&(await Z.Annotations.toJSON(n.it)).image;insert({note:n.id,src:n.src,text:n.quote,image});toast('已引用到「'+board().name+'」')});
+ icon(h,d.fold?'plus':'minus','折叠或展开',()=>{d.fold=!d.fold;render()});
+ if(!n.it)icon(h,'cross','删除',()=>{if(n.text&&!confirm('删除此笔记？画布会保留一份文字副本。'))return;
+  for(const b of state.boards)for(const t of b.nodes)if(t.note===n.id){t.text=[t.text,n.text].filter(Boolean).join('\n');delete t.note}
+  state.notes=state.notes.filter(a=>a.id!==n.id);render()});
+ if(!d.fold){
+  if(n.quote)el('small',x,'',n.quote);
+  if(n.it?.annotationType==='image')Z.Annotations.toJSON(n.it).then(a=>{if(x.isConnected&&a.image)el('img',x).src=a.image}).catch(report);
+  let t=input(x,'写下想法…',n.text,true);
+  t.oninput=()=>{n.text=t.value;if(!n.it)save()};
+  if(n.it){
+   t.readOnly=!!n.it.annotationIsExternal;
+   t.onchange=guard(async()=>{if(!t.readOnly){n.it.annotationComment=t.value;await n.it.saveTx();toast('批注已保存')}});
+  }
+ }
+ return x;
+}
+function margin(p){
+ const pane=el('div',p,'dz-paper'),a=current();
+ const list=entries(a),cards=list.map(n=>[card(n,pane),n]);
+ pane.oncontextmenu=e=>{if(e.target===pane)popupMenu(pane,pop=>menuBuilder(pop).add('新建页边笔记',()=>addNote()),e)};
+ const signature=ns=>JSON.stringify(ns.map(n=>[n.id,n.it?n.text:'',n.quote,n.color,n.src.rect]));
+ let fingerprint=signature(list);
+ let i=0;
+ function update(){
+  if(!pane.isConnected)return;
+  if(++i%12===0&&current()===a&&signature(entries(a))!==fingerprint&&!pane.contains(document.activeElement)){render();return}
+  const top=pane.getBoundingClientRect().top;
+  let bottom=8;
+  const arranged=cards.map(([x,n])=>({x,n,y:geometry(n.src)?.anchor})).sort((a,b)=>a.y-b.y);
+  for(const {x,n,y} of arranged){
+   let yy=y-top;
+   const show=x.contains(document.activeElement)||isFinite(yy)&&yy>-100&&yy<=pane.clientHeight+80;
+   x.hidden=!show;
+   if(!show)continue;
+   yy=Math.max(bottom,Number.isFinite(yy)?yy:8);
+   x.style.top=Math.round(yy)+'px';bottom=yy+x.offsetHeight+9;
+  }
+ }
+ update();const t=setInterval(guard(update),130);cleanup.push(()=>clearInterval(t));
+}
+function stickies(){
+ box.style.display='none';split.style.display='none';
+ const layer=el('div',document.documentElement,'dz-layer');
+ const cards=entries().map((n,i)=>{
+  let d=n.layout||n,x=card(n,layer,true);
+  x.style.width=(d.width||246)+'px';
+  let gx,gy;
+  x.firstChild.style.minHeight='28px';
+  drag(x.firstChild,(dx,dy)=>{let g=geometry(n.src);if(!g)return;
+   d.left=clamp(gx+dx/g.w,0,.96);d.top=clamp(gy+dy/g.h,0,.99);position()
+  },save,e=>{if(e.target.closest('button'))return false;let g=geometry(n.src);gx=d.left??.6;gy=d.top??(g?(g.anchor-g.top)/g.h:.15)});
+  const observer=new ResizeObserver(()=>{if(x.isConnected&&x.offsetWidth&&d.width!==x.offsetWidth){d.width=x.offsetWidth;save()}});
+  observer.observe(x);cleanup.push(()=>observer.disconnect());
+  function position(){
+   let g=geometry(n.src);if(!g){x.hidden=true;return}
+   let y=d.top===undefined?g.anchor:g.top+g.h*d.top;
+   if(d.top===undefined&&n.it)y+=i%3*14;
+   x.hidden=y<80||y>window.innerHeight-30;
+   x.style.left=clamp(g.left+g.w*(d.left??.6),0,window.innerWidth-x.offsetWidth-12)+'px';
+   x.style.top=Math.min(window.innerHeight-x.offsetHeight-6,y)+'px';
+  }
+  return position;
+ });
+ let t=setInterval(()=>cards.forEach(f=>f()),100);
+ cleanup.push(()=>{clearInterval(t);layer.remove()});
+}
+let editorMenu=null;
+async function editNote(p){
+ const a=current(),d=docInfo(a),parent=a.parentItem;
+ const list=el('div',p,'dz-stack');
+ const notes=(await Z.Items.getAll(a.libraryID,false,false)).filter(x=>x.isNote()&&!x.deleted);
+ await Z.Items.loadDataTypes(notes,['itemData','note']);
+ if(!p.isConnected)return;
+ const attachNote=note=>{
+  if(editor)editor.saveSync();
+  list.replaceChildren();editor=document.createXULElement('note-editor');
+  editor.setAttribute('flex','1');list.append(editor);
+  editor.mode='edit';editor.item=note;d.note=note.key;save();
+ };
+ const opts=[['','选择文库笔记…'],...notes.map(n=>[n.key,n.getNoteTitle()||'空白笔记'])];
+ const note=notes.find(n=>n.key===d.note)||notes.find(n=>parent&&n.parentID===parent.id);
+ const create=async()=>{
+  let it=new Z.Item('note');it.libraryID=a.libraryID;
+  if(parent)it.parentID=parent.id;
+  it.setNote('<h2>'+Z.Utilities.htmlSpecialChars(label(parent||a))+'</h2><p></p>');
+  await it.saveTx();d.note=it.key;save();render();
+ };
+ editorMenu=({add,line,group})=>{
+  add('新建阅读笔记…',create);
+  if(editor?.item)add('在新窗口打开',()=>ZoteroPane.openNoteWindow(editor.item.id));
+  if(notes.length)group('切换笔记',m=>{for(const [key,name] of opts.slice(1))m.add(name,()=>attachNote(byKey(key)),editor?.item?.key===key)});
+ };
+ if(note)attachNote(note);
+ else{
+  const add=button(list,'新建阅读笔记',create,'新建阅读笔记','item');add.id='dz-create-note';
+  for(const [key,name] of opts.slice(1))button(list,name,()=>attachNote(byKey(key)),name,'item');
+ }
+}

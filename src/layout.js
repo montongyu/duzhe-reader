@@ -1,0 +1,166 @@
+let secondary=null;
+const opening=new Map();
+async function openSecondary(right){
+ let r=Z.Reader._readers.find(t=>t.itemID===right.id&&t.tabID&&$(t.tabID));
+ if(r)return r;
+ if(opening.has(right.id))return opening.get(right.id);
+ const action=(async()=>{
+  const t=T._tabs.find(t=>t.type==='reader-unloaded'&&t.data?.itemID===right.id);
+  if(t)t.type='reader-loading';
+  try{
+   const opened=await Z.Reader.open(right.id,null,{openInBackground:true,allowDuplicate:true,tabID:t?.id,title:'['+category(right)+'] '+label(right.parentItem||right)});
+   if(t)T.markAsLoaded(t.id);
+   return opened;
+  }catch(e){if(t)t.type='reader-unloaded';throw e}
+ })();
+ opening.set(right.id,action);
+ try{return await action}finally{opening.delete(right.id)}
+}
+function study(p){
+ const top=el('div',p,'dz-stack'),grip=el('div',p,'dz-rule'),bottom=el('div',p,'dz-stack');
+ const update=()=>top.style.flex='0 0 '+state.ratio+'%';update();
+ let start;drag(grip,(_,y)=>{state.ratio=clamp(start+y/p.clientHeight*100,20,73);update()},save,()=>{start=state.ratio});
+ grip.ondblclick=()=>{state.ratio=42;update();save()};
+ canvas(bottom);return editNote(top);
+}
+function fitPair(align=false){
+ const views=[pdf(reader())?.pdfViewer,pdf(secondary)?.pdfViewer];
+ if(!views.every(v=>v?.pagesCount&&v.container.clientWidth))return false;
+ for(const v of views){
+  const first=v.currentPageNumber===1&&v.container.scrollTop<24;
+  v.currentScaleValue='page-width';
+  if(align||first){
+   const pg=v.getPageView(v.currentPageNumber-1)?.div;
+   if(pg)v.container.scrollTop=Math.max(0,pg.offsetTop-v.getPageView(0).div.offsetTop);
+  }
+ }
+ return true;
+}
+function compareChoices({add,line}){
+ const a=current(),d=docInfo(a),right=secondary?._item;
+ if(!a||!right||mode!=='compare')return;
+ add('更换第二篇文献…',()=>{delete d.other;render()});
+ add('交换位置',async()=>{docInfo(right).other=a.key;await openPDF(right)});
+ add(state.vertical?'左右排列':'上下排列',()=>{state.vertical=!state.vertical;render()});
+ add('均分窗口',()=>{delete state.width.compare;delete state.compareHeight;render()});
+ add('适合宽度并对齐当前页',()=>fitPair(true));
+ add('在新窗口打开第二篇',()=>Z.Reader.open(right.id,null,{openInWindow:true}));
+ line();
+ add('同步滚动',()=>{state.link=!state.link;save()},!!state.link);
+ add('同步缩放',()=>{state.linkZoom=!state.linkZoom;save()},!!state.linkZoom);
+}
+async function compare(p){
+ const a=current(),d=docInfo(a),right=byKey(d.other);
+ const well=el('div',p,'dz-stack');
+ if(!isPDF(right)||right.key===a.key){
+  return paperList(well,v=>{d.other=v.key;render()},a.key);
+ }
+ const r=await openSecondary(right);
+ if(!well.isConnected||!r||current()!==a||r.tabID===T.selectedID)return;
+ secondary=r;
+ r._iframe.docShellIsActive=true;
+ const pane=$(r.tabID);
+ if(!pane)throw Error('请先在标签页打开第二篇文献');
+ const old=pane.style.cssText,prev=deck.parentElement.style.flexDirection;
+ const vertical=!!state.vertical;
+ if(vertical){
+  split.classList.add('horizontal');deck.parentElement.style.flexDirection='column';
+  box.style.height=state.compareHeight?state.compareHeight+'%':'calc(50% - 3px)';box.style.width='100%';
+  let height;
+  drag(split,(_,dy)=>{state.compareHeight=clamp((height-dy)/box.parentElement.clientHeight*100,22,76);box.style.height=state.compareHeight+'%'},save,()=>{height=box.clientHeight});
+ }
+ const position=()=>{
+  const b=well.getBoundingClientRect();
+  pane.style.cssText=old+';display:flex!important;position:fixed!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;z-index:50!important;inset:auto!important;left:'+b.left+'px!important;top:'+b.top+'px!important;width:'+b.width+'px!important;height:'+b.height+'px!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important';
+ };
+ let resizeObs=new ResizeObserver(position);resizeObs.observe(well);position();
+ cleanup.push(()=>{
+  $('dz-popup')?.hidePopup();
+  secondary=null;resizeObs.disconnect();pane.style.cssText=old;
+  if(pane.isConnected)r._updateDocShellActivity();
+  if(vertical){deck.parentElement.style.flexDirection=prev;box.style.height='';split.classList.remove('horizontal');widthDrag()}
+ });
+ await r._initPromise;
+ const a1=reader();
+ let prior=[0,0],zval=[0,0],busy=0;
+ if(!well.isConnected)return;
+ if(d.fitPartner!==right.key){
+  for(let i=0;i<32&&well.isConnected;i++){
+   await later(100);
+   if(!well.isConnected)return;
+   if(fitPair()){d.fitPartner=right.key;save();break}
+  }
+ }
+ if(!well.isConnected)return;
+ const timer=setInterval(()=>{
+  if(!pane.isConnected){delete d.other;render();return}
+  if(a1!==reader())return;
+  if(!state.link&&!state.linkZoom)return;
+  try{
+   let views=[pdf(a1).pdfViewer,pdf(r).pdfViewer];
+   let pos=views.map(v=>v.container.scrollTop/Math.max(1,v.container.scrollHeight-v.container.clientHeight)),scales=views.map(v=>v.currentScale);
+   if(busy)busy--;
+   else for(let i=0;i<2;i++){
+    let other=views[1-i],c=other.container;
+    if(state.linkZoom&&Math.abs(scales[i]-zval[i])>.002){other.currentScale=scales[i];busy=2;break}
+    if(state.link&&Math.abs(pos[i]-prior[i])>.00001){c.scrollTop=pos[i]*(c.scrollHeight-c.clientHeight);busy=1;break}
+   }
+   prior=pos;zval=scales;
+  }catch{}
+ },90);
+ cleanup.push(()=>clearInterval(timer));
+}
+function widthDrag(){
+ let w;drag(split,dx=>{state.width[mode]=clamp((w-dx)/window.innerWidth*100,18,78);resize()},save,()=>{w=box.clientWidth});
+}
+function saveSpace(name){
+ if(!name?.trim())return;
+ const prev=state.previous;
+ let entry={name:name.trim(),id:uid(),src:source(),layout:mode==='space'?prev:mode,board:board().id,ratio:state.ratio,width:{...state.width},vertical:state.vertical,other:docInfo().other,note:docInfo().note,
+  tabs:Z.Reader._readers.filter(r=>r.tabID&&r._item&&isPDF(r._item)).map(r=>({key:r._item.key,page:Math.max(0,(pdf(r)?.page||1)-1),zoom:pdf(r)?.pdfViewer?.currentScaleValue})),
+  viewport:{x:board().x,y:board().y,zoom:board().zoom},full:state.full,compareHeight:state.compareHeight,link:state.link,linkZoom:state.linkZoom};
+ state.spaces.unshift(entry);save();return entry;
+}
+async function restore(entry){
+ render('');
+ let missing=0;
+ for(const t of entry.tabs){
+  if(!isPDF(byKey(t.key))){missing++;continue}
+  await jump(t);
+  let r=reader();if(r){await r._initPromise;if(t.zoom&&pdf(r))pdf(r).pdfViewer.currentScaleValue=t.zoom}
+ }
+ if(entry.src.key&&isPDF(byKey(entry.src.key))){
+  await jump(entry.src);
+  const d=docInfo(byKey(entry.src.key));d.other=entry.other;d.note=entry.note;
+ }else T.select('zotero-pane');
+ Object.assign(state,{board:entry.board,width:{...entry.width},ratio:entry.ratio,vertical:entry.vertical,full:entry.full,compareHeight:entry.compareHeight,link:entry.link,linkZoom:entry.linkZoom});
+ if(board().id===entry.board)Object.assign(board(),entry.viewport);
+ render(entry.layout||'');toast('已恢复「'+entry.name+'」'+(missing?'，有 '+missing+' 份附件不可用':''));
+}
+function spaces(p){
+ const s=el('div',p,'dz-scroll');let h=row(s);
+ el('b',h,'dz-grow','工作区');
+ icon(h,'plus','保存当前布局',()=>{let name=prompt('工作区名称',modeLabels[state.previous]||'文献精读');if(name){saveSpace(name);render()}});
+ for(const a of state.spaces){
+  let t=row(s,'dz-entry');
+  button(t,a.name,()=>restore(a),'恢复工作区 · '+(modeLabels[a.layout]||'单栏'),'item');
+  icon(t,'trash','删除工作区',()=>{if(confirm('仅移除此布局？文献和笔记都会保留。')){state.spaces=state.spaces.filter(t=>t!==a);render()}});
+ }
+ const tools=row(s,'dz-index');el('b',tools,'dz-grow','笔记库');
+ const field=input(s,'按笔记内容筛选');field.style.width='100%';
+ const section=el('div',s);let indexed=state.notes;noteIndex().then(a=>{indexed=a;if(s.isConnected)draw()}).catch(report);
+ function draw(){
+  section.replaceChildren();
+  for(const n of indexed.slice().reverse()){
+   const t=[n.text,n.quote,citation(n.src)].filter(Boolean).join(' · ');
+   if(t.includes(field.value))button(section,t.slice(0,140),async()=>{await jump(n.src);render('margin')},t,'item');
+  }
+ }
+ field.oninput=draw;draw();
+ icon(tools,'export','导出页边笔记',async()=>{
+  const path=await pick('保存笔记','md','读者笔记.md');if(!path)return;
+  const list=await noteIndex();await IOUtils.writeUTF8(path,list.map(n=>'## '+citation(n.src)+'\n\n> '+n.quote+'\n\n'+n.text).join('\n\n'));toast('笔记已导出');
+ });
+ icon(h,'folder-open','打开文库目录',()=>Z.File.reveal(PathUtils.join(rootPath,'zotero.sqlite')));
+}
+

@@ -1,0 +1,17 @@
+/outputs/
+/work/*
+!/work/package.json
+!/work/package-lock.json
+/src/smoke.js
+__pycache__/
+*.pyc
+*.lnk
+*.log
+*.sqlite*
+*.pdf
+*.zip
+*.exe
+*.dll
+*.ja
+.env
+.env.*
