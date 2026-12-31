@@ -172,6 +172,7 @@ function spaces(p){
   const path=await pick('保存笔记','md','读者笔记.md');if(!path)return;
   const list=await noteIndex();await IOUtils.writeUTF8(path,list.map(n=>'## '+citation(n.src)+'\n\n> '+n.quote+'\n\n'+n.text).join('\n\n'));toast('笔记已导出');
  });
+ icon(h,'folder','从 Zotero 文库副本导入',importPanel);
  icon(h,'folder-open','打开文库目录',()=>Z.File.reveal(PathUtils.join(rootPath,'zotero.sqlite')));
 }
 

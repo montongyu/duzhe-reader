@@ -50,3 +50,36 @@ for dual in (False,True):
         line(48,36,"Illustrative text for reader testing only","Times-Italic",11,"#64758c")
         c.showPage()
     c.save()
+
+# Independent, synthetic source snapshot. No access to an existing user library.
+import sqlite3,shutil
+source=root/'SampleImport'
+files=source/'storage'/'TESTPDF1'
+files.mkdir(parents=True,exist_ok=True)
+assert source.resolve()==source and files.resolve()==files
+shutil.copyfile(root/'paper.pdf',files/'paper.pdf')
+db=sqlite3.connect(':memory:')
+db.executescript("""
+create table libraries(libraryID,type);insert into libraries values(1,'user');
+create table items(itemID,key,itemTypeID,libraryID);
+insert into items values(1,'TESTITEM',1,1),(2,'TESTPDF1',2,1),(3,'TESTNOTE',3,1),(4,'TESTANNO',4,1);
+create table itemTypesCombined(itemTypeID,typeName);
+insert into itemTypesCombined values(1,'journalArticle'),(2,'attachment'),(3,'note'),(4,'annotation');
+create table deletedItems(itemID);
+create table fieldsCombined(fieldID,fieldName);insert into fieldsCombined values(1,'title');
+create table itemData(itemID,fieldID,valueID);insert into itemData values(1,1,1);
+create table itemDataValues(valueID,value);insert into itemDataValues values(1,'Imported fixture');
+create table creators(creatorID,firstName,lastName,fieldMode);insert into creators values(1,'Alice','Example',0);
+create table creatorTypes(creatorTypeID,creatorType);insert into creatorTypes values(1,'author');
+create table itemCreators(itemID,creatorID,creatorTypeID,orderIndex);insert into itemCreators values(1,1,1,0);
+create table itemTags(itemID,tagID);insert into itemTags values(1,1);
+create table tags(tagID,name);insert into tags values(1,'paper-test');
+create table collections(collectionID,collectionName,parentCollectionID,libraryID);insert into collections values(1,'Sample',null,1);
+create table collectionItems(collectionID,itemID);insert into collectionItems values(1,1);
+create table itemAttachments(itemID,parentItemID,path,contentType);insert into itemAttachments values(2,1,'storage:paper.pdf','application/pdf');
+create table itemNotes(itemID,parentItemID,note);insert into itemNotes values(3,1,'<p>fixture</p>');
+create table itemAnnotations(itemID,parentItemID,type,text,comment,color,pageLabel,sortIndex,position);
+insert into itemAnnotations values(4,2,1,'abc','note','#ffd400','1','00000|000010|00060','{"pageIndex":0,"rects":[[48,649,131,665]]}');
+""")
+(source/'zotero.sqlite').write_bytes(db.serialize())
+db.close()

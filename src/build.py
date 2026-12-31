@@ -16,7 +16,7 @@ for item in base.iterdir():
   shutil.copy2(item,dest/item.name)
 env=dict(os.environ,NODE_PATH=str(root/'work/node_modules'))
 subprocess.run(['node','src/brand.cjs',base/'zotero.exe',dest/'Duzhe.exe'],env=env,check=True)
-subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe','/nologo','/target:winexe','/codepage:65001','/win32icon:work/reader.ico','/out:'+str(out/'读者.exe'),str(root/'src/Launcher.cs')],check=True)
+subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe','/nologo','/target:winexe','/codepage:65001','/win32icon:work/reader.ico','/out:'+str(out/'读者.exe'),str(root/'src/Launcher.cs'),root/'src/ReaderData.cs',root/'src/LibraryTool.cs','/main:Launcher','/define:LAUNCHER','/reference:System.Drawing.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll'],check=True)
 guid='duzhe-local@reader.invalid'
 ini=(base/'app/application.ini').read_text().split('[AppUpdate]')[0].replace('zotero@zotero.org',guid).replace('Vendor=Zotero','Vendor=DuzheLocal').replace('Name=Zotero','Name=Duzhe').replace('EnableProfileMigrator=1','EnableProfileMigrator=0')
 (dest/'app/application.ini').write_text(ini)
@@ -26,7 +26,7 @@ local='DuzheReaderTest05' if test else 'DuzheReader'
 if test:
  src=Path('src/Launcher.cs').read_text('utf8').replace('DuzheReader',local).replace('||p.MainWindowHandle!=IntPtr.Zero','')
  Path('work/Test.cs').write_text(src,'utf8')
- subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe','/nologo','/target:winexe','/codepage:65001','/win32icon:work/reader.ico','/out:'+str(out/'读者.exe'),str(root/'work/Test.cs')],check=True)
+ subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe','/nologo','/target:winexe','/codepage:65001','/win32icon:work/reader.ico','/out:'+str(out/'读者.exe'),str(root/'work/Test.cs'),root/'src/ReaderData.cs',root/'src/LibraryTool.cs','/main:Launcher','/define:LAUNCHER','/reference:System.Drawing.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll'],check=True)
 prefs={k:False for k in ['extensions.zotero.'+x for x in ['httpServer.enabled','sync.autoSync','automaticScraperUpdates','firstRun2','autoRecognizeFiles','firstRunGuidance','proxies.autoRecognize']]+['app.update.enabled','app.update.auto','app.update.service.enabled','extensions.update.enabled','extensions.systemAddon.update.enabled','datareporting.healthreport.uploadEnabled','toolkit.telemetry.enabled','network.captive-portal-service.enabled','network.connectivity-service.enabled','app.normandy.enabled']}
 prefs['ui.systemUsesDarkTheme']=0
 prefs['extensions.zotero.showPostUpgradeBanner']=False
@@ -52,7 +52,7 @@ def patch(k,s):
         throw new Error('读者需要从独立启动程序打开');
     Services.io.manageOfflineStatus = false;
     Services.io.offline = true;
-    this.forceDataDir = PathUtils.join(dzRoot,'Library');
+    this.forceDataDir = PathUtils.join(Services.env.get('DUZHE_DATA_ROOT') || dzRoot,'Library');
     """)
   once('Zotero.Streamer.init();','// No push service')
   once('Zotero.Integration.init();','// Duzhe uses no Office IPC.')
@@ -64,7 +64,7 @@ def patch(k,s):
   a=s.index('get defaultDir()')
   b=s.index('\n  },',a)
   s=s[:a]+"""get defaultDir() {
-    return PathUtils.join(Services.env.get("LOCALAPPDATA"), "%s", "Library");"""%local+s[b:]
+    return PathUtils.join(Services.env.get("DUZHE_DATA_ROOT") || PathUtils.join(Services.env.get("LOCALAPPDATA"), "%s"), "Library");"""%local+s[b:]
   once('init: async function () {',"""init: async function () {
     if (Zotero.forceDataDir !== this.defaultDir) throw new Error('Invalid library');
     this._cache(this.defaultDir);
@@ -103,7 +103,7 @@ def patch(k,s):
   once('this.addAttachmentFromDialog = async function (link, parentItemID, files = null) {','this.addAttachmentFromDialog = async function (link, parentItemID, files = null) { link=false;')
   s+='\n;(()=>{\nconst css='+json.dumps(Path('src/ui.css').read_text('utf8'))+';\n'
   s+='const mathEngine=(()=>{const module={exports:{}},exports=module.exports;\n'+Path('work/node_modules/katex/dist/katex.min.js').read_text('utf8')+'\nreturn module.exports;})();\n'
-  for name in ('shell','library','format','notes','canvasTools','mind','board','dock','graph','layout','export'):
+  for name in ('shell','storage','migration','library','format','notes','canvasTools','mind','board','dock','graph','layout','export'):
    s+=Path('src/'+name+'.js').read_text('utf8')+'\n'
   if test:s+=Path('src/qa.js').read_text('utf8')+'\n'
   s+='boot().catch(report);\n})();\n'
@@ -123,7 +123,7 @@ def patch(k,s):
   once('class="titlebar-icon"', 'class="titlebar-icon" style="background-size:contain;background-repeat:no-repeat;"')
   for id in ['zotero-tb-sync','checkForUpdates','zotero-tb-lookup']:
    once('id="'+id+'"','id="'+id+'" style="display:none !important"')
-  once('ZoteroPane.openAboutDialog();',"alert('读者 1.5.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
+  once('ZoteroPane.openAboutDialog();',"alert('读者 1.6.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
  elif k.endswith('/preferences_advanced.xhtml'):
   once('<groupbox aria-label="&zotero.preferences.dataDir;">','<groupbox hidden="true" aria-label="&zotero.preferences.dataDir;">')
  elif k.endswith(('/zotero/zotero.svg','/zotero/z.svg')):

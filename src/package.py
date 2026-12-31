@@ -6,9 +6,9 @@ csc=Path(r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe')
 app=root/'work/release/读者'
 app.mkdir(exist_ok=True,parents=True)
 def build(name,dest,payload=False):
- args=[csc,'/nologo','/target:winexe','/codepage:65001','/win32icon:work/reader.ico','/reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,Microsoft.CSharp.dll','/out:'+str(dest)]
+ args=[csc,'/nologo','/target:winexe','/codepage:65001','/win32icon:work/reader.ico','/reference:System.Drawing.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,Microsoft.CSharp.dll','/out:'+str(dest)]
  if payload:args+=['/resource:'+str(root/'work/payload.zip')+',payload']
- subprocess.run(args+[root/'src'/name],check=True)
+ subprocess.run(args+[root/'src'/name,root/'src/ReaderData.cs'],check=True)
 build('LibraryTool.cs',app/'文库管理.exe')
 build('Setup.cs',app/'卸载读者.exe')
 if '--tools' in sys.argv:sys.exit()

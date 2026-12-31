@@ -140,8 +140,8 @@ function drag(grip,move,done=()=>{},start=()=>true){
 }
 function flush(){
  clearTimeout(saveTimer);if(!loaded)return pending;
- const text=JSON.stringify(state),file=PathUtils.join(rootPath,'workspace.json');
- pending=pending.catch(()=>{}).then(()=>IOUtils.writeUTF8(file,text,{tmpPath:file+'.tmp',backupFile:file+'.bak'}));
+ const file=PathUtils.join(rootPath,'workspace.json');
+ pending=pending.catch(()=>{}).then(()=>storeWorkspace(state,file));
  pending.catch(report);return pending;
 }
 function save(){clearTimeout(saveTimer);saveTimer=setTimeout(flush,200)}
@@ -231,9 +231,8 @@ async function boot(){
  let path=PathUtils.join(rootPath,'workspace.json');
  let first=newBoard('研究画布');
  state={version:1,docs:{},notes:[],boards:[first],board:first.id,spaces:[],width:{},mode:'',preference:'dual',ratio:42};
- if(await IOUtils.exists(path)){
-  const saved=JSON.parse(await IOUtils.readUTF8(path));
-  if(saved.version!==1||!saved.boards?.length)throw Error('工作区数据异常，已停止写入。请检查备份。');
+ if(await IOUtils.exists(path)||await IOUtils.exists(path+'.bak')){
+  const saved=await recoverWorkspace(path);
   Object.assign(state,saved);
  }
  loaded=true;

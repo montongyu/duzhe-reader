@@ -5,7 +5,7 @@ using System.Windows.Forms;
 using System.Reflection;
 [assembly:AssemblyTitle("读者")]
 [assembly:AssemblyProduct("读者")]
-[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyVersion("1.6.0.0")]
 class Launcher {
  [STAThread]
  static void Main(){
@@ -19,7 +19,9 @@ class Launcher {
   try{
    var root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DuzheReader");
    var profile=Path.Combine(root,"Profile");
-   var data=Path.Combine(root,"Library");
+   Directory.CreateDirectory(root);
+   var selected=ReaderData.Current(root);
+   var data=Path.Combine(selected,"Library");
    foreach(string folder in new[]{root,profile,data}){
     Directory.CreateDirectory(folder);
     if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new IOException("拒绝使用重定向目录。");
@@ -32,7 +34,12 @@ class Launcher {
       return;
     }}catch(System.ComponentModel.Win32Exception){}
    }
+   if(File.Exists(Path.Combine(root,"daily.on"))){
+    try{LibraryTool.Daily(selected);}
+    catch(Exception e){MessageBox.Show("自动备份未成功，仍将打开读者。"+e.Message,"读者");}
+   }
    var start=new ProcessStartInfo(exe,"-purgecaches -no-remote -profile \""+profile+"\" -datadir \""+data+"\"");
+   start.EnvironmentVariables["DUZHE_DATA_ROOT"]=selected;
    start.UseShellExecute=false;
    start.WorkingDirectory=dir;
    start.EnvironmentVariables["MOZ_NO_REMOTE"]="1";

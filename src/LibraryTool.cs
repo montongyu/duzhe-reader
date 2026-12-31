@@ -8,8 +8,10 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Reflection;
+#if !LAUNCHER
 [assembly:AssemblyTitle("读者文库管理")]
-[assembly:AssemblyVersion("1.5.0.0")]
+[assembly:AssemblyVersion("1.6.0.0")]
+#endif
 class LibraryTool{
  static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DuzheReader");
  static string library=Path.Combine(root,"Library");
@@ -17,7 +19,9 @@ class LibraryTool{
  static void CheckDir(string dir){
   if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)throw new IOException("文库中存在重定向路径，操作已停止。");
  }
+ static bool test;
  static void Available(){
+  if(test)return;
   if(Process.GetProcessesByName("Duzhe").Any())throw new IOException("请先完全退出读者，再管理文库。");
  }
  static IEnumerable<string> Files(string dir){
@@ -79,6 +83,63 @@ class LibraryTool{
   if(Directory.Exists(library)){CheckDir(library);Directory.Move(library,prev);}
   try{Directory.Move(incoming,library);}catch{if(Directory.Exists(prev)&&!Directory.Exists(library))Directory.Move(prev,library);throw;}
  }
+ public static void Daily(string selected){
+  root=selected;library=Path.Combine(root,"Library");
+  var folder=Path.Combine(root,"Daily");
+  Directory.CreateDirectory(folder);CheckDir(folder);
+  string name=Path.Combine(folder,"Reader-"+DateTime.Today.ToString("yyyyMMdd")+".zip");
+  if(File.Exists(name))return;
+  Backup(name);
+  var generated=Directory.GetFiles(folder,"Reader-????????.zip").Where(f=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f),@"^Reader-\d{8}\.zip$")).OrderByDescending(f=>f);
+  foreach(var old in generated.Skip(7)){
+   CheckDir(old);
+   using(var zip=ZipFile.OpenRead(old)){if(zip.GetEntry(mark)==null)continue;}
+   File.Delete(old);
+  }
+ }
+ static void Relocate(string home,string destination){
+  Available();ReaderData.Verify(destination);Database(library);
+  if((destination+@"\").StartsWith(library+@"\",StringComparison.OrdinalIgnoreCase))throw new IOException("请在文库以外选择目录。");
+  var next=Path.Combine(destination,"DuzheLibrary-"+Guid.NewGuid().ToString("N"));
+  var target=Path.Combine(next,"Library");Directory.CreateDirectory(target);
+  foreach(var source in Files(library)){
+   var dest=Path.Combine(target,source.Substring(library.Length+1));
+   Directory.CreateDirectory(Path.GetDirectoryName(dest));File.Copy(source,dest,false);
+   if(Hash(source)!=Hash(dest))throw new IOException("文库复制校验失败。");
+  }
+  Database(target);Available();
+  File.WriteAllText(Path.Combine(next,".reader-library"),mark);
+  ReaderData.Select(home,next);
+ }
+ static DialogResult Choose(){
+  using(var panel=new Form()){
+   panel.Text="读者 · 文库管理";panel.StartPosition=FormStartPosition.CenterScreen;
+   panel.FormBorderStyle=FormBorderStyle.FixedDialog;panel.MaximizeBox=false;panel.MinimizeBox=false;
+   panel.AutoScaleMode=AutoScaleMode.Dpi;panel.AutoScaleDimensions=new System.Drawing.SizeF(96,96);
+   panel.ClientSize=new System.Drawing.Size(400,255);panel.Font=System.Drawing.SystemFonts.MessageBoxFont;
+   panel.Controls.Add(new Label{Text=library,AutoEllipsis=true,Left=18,Top=18,Width=364,Height=38});
+   var flag=Path.Combine(ReaderData.Home,"daily.on");
+   var labels=new[]{"备份整个文库…","从本地备份恢复…","复制文库到新目录并切换…",(File.Exists(flag)?"关闭":"启用")+"每日首次启动备份（保留 7 份）"};
+   var results=new[]{DialogResult.Yes,DialogResult.No,DialogResult.Retry,DialogResult.Ignore};
+   for(int i=0;i<labels.Length;i++)panel.Controls.Add(new Button{Text=labels[i],Left=18,Top=60+39*i,Width=364,Height=34,DialogResult=results[i]});
+   panel.Controls.Add(new Label{Text="备份不包含外部链接文件。恢复和切换都会保留原文库。",Left=18,Top=224,Width=364,Height=24});
+   return panel.ShowDialog();
+  }
+ }
+ static void Options(DialogResult result){
+  var home=ReaderData.Home;
+  var flag=Path.Combine(home,"daily.on");
+  if(result==DialogResult.Ignore){
+   if(File.Exists(flag))File.Delete(flag);else File.WriteAllText(flag,"daily");
+  }else if(result==DialogResult.Retry){
+   using(var dlg=new FolderBrowserDialog()){
+    dlg.Description="选择存放新文库的上级目录";
+    if(dlg.ShowDialog()!=DialogResult.OK)return;
+    Relocate(home,dlg.SelectedPath);
+    MessageBox.Show("文库复制并校验完成。下次启动时使用新目录。","读者");
+   }
+  }
+ }
  static string Pick(bool save){
   using(FileDialog dlg=save?(FileDialog)new SaveFileDialog():new OpenFileDialog()){
    dlg.Filter="读者文库备份 (*.zip)|*.zip";
@@ -97,11 +158,15 @@ class LibraryTool{
   try{
    if(args.Length==2&&args[0]=="--selftest"){
     root=Path.GetFullPath(args[1]);if(!root.EndsWith(@"\work\backup-test")||!File.Exists(Path.Combine(root,"fixture")))return 2;
-    library=Path.Combine(root,"Library");string file=Path.Combine(root,Guid.NewGuid()+".zip");Backup(file);Restore(file);return 0;
+    test=true;ReaderData.Verify(root);library=Path.Combine(root,"Library");string file=Path.Combine(root,Guid.NewGuid()+".zip");Backup(file);Restore(file);Daily(root);
+    string fixture=Path.Combine(root,Guid.NewGuid().ToString("N"));Directory.CreateDirectory(fixture);
+    Relocate(fixture,fixture);Database(Path.Combine(ReaderData.Current(fixture),"Library"));return 0;
    }
    Application.EnableVisualStyles();Available();
-   var ans=MessageBox.Show("是　备份文献、已存储附件、笔记和画布\r\n否　从读者备份恢复文库\r\n\r\n链接到外部的文件需另行备份。恢复前会自动保留当前文库。","读者 · 文库管理",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Information);
-   if(ans==DialogResult.Cancel)return 0;
+   Directory.CreateDirectory(ReaderData.Home);
+   root=ReaderData.Current(ReaderData.Home);library=Path.Combine(root,"Library");
+   var ans=Choose();
+   if(ans!=DialogResult.Yes&&ans!=DialogResult.No){Options(ans);return 0;}
    var fileName=Pick(ans==DialogResult.Yes);if(fileName==null)return 0;
    if(ans==DialogResult.Yes)Backup(fileName);
    else if(MessageBox.Show("将此备份作为当前文库？请仅恢复来自自己设备的可信备份。","恢复文库",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning)!=DialogResult.OK)return 0;

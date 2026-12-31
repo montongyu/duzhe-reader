@@ -37,6 +37,18 @@ window.runDuzheChecks=async()=>{
    check(state.links.length===1&&box.querySelector('.dz-graph')&&box.textContent.includes('← 文献'),'backlink');
    const u=box.querySelector('[aria-label="取消关联"]');u.click();check(!state.links.length,'unlink');
   }finally{state.links=prev;render('board')}
+  const path=PathUtils.join(PathUtils.parent(rootPath),'qa-workspace.json');
+  const payload={version:1,boards:[temp],notes:[{image:'data:image/png;base64,'+'A'.repeat(4096)}]};
+  await storeWorkspace(payload,path);
+  check((await IOUtils.readUTF8(path)).includes('dz-image:')&&(await readWorkspace(path)).notes[0].image===payload.notes[0].image,'imageFile');
+  const snap=await snapshotData(PathUtils.join(PathUtils.parent(rootPath),'SampleImport','zotero.sqlite'));
+  const s=selectedSnapshot(snap,'1'),result=await copySnapshot(s);
+  try{
+   if(result.failed.length)throw Error(result.failed.join(' | '));
+   check(result.created.size===4&&result.created.get('1').hasTag('paper-test')&&result.created.get('4').annotationComment==='note','snapshotCopy');
+  }finally{
+   await result.root.eraseTx({deleteItems:true});
+  }
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
