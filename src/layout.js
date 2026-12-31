@@ -111,7 +111,7 @@ async function compare(p){
  cleanup.push(()=>clearInterval(timer));
 }
 function widthDrag(){
- let w;drag(split,dx=>{state.width[mode]=clamp((w-dx)/window.innerWidth*100,18,78);resize()},save,()=>{w=box.clientWidth});
+ let w;drag(split,dx=>{state.width[widthKey()]=clamp((w-dx)/Math.max(1,deck.parentElement.clientWidth-split.offsetWidth)*100,8,85);resize()},save,()=>{w=box.clientWidth});
 }
 function saveSpace(name){
  if(!name?.trim())return;

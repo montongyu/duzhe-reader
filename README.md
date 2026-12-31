@@ -1,10 +1,12 @@
-# 读者 1.0 · Windows 个人本地版
+# 读者 1.0.1 · Windows 个人本地版
 
 双击桌面的「读者」即可启动项目运行版。也可以运行「读者-安装程序.exe」安装到当前用户的 `%LOCALAPPDATA%\Programs\DuzheReader`。已有同名桌面快捷方式时，安装版会另建「读者（安装版）」。两版共用读者文库，请一次只开一个。项目运行版需要将「读者.exe」和 runtime 放在一起。
 
 ## 自定义界面
 
 在窗口右上角的「文献、页边、贴纸、笔记、画布、对读、研读、工作区」任一文字上右键，勾选需要显示的按钮。可以全部隐藏。要找回入口，点「查看 → 阅读布局 → 自定义右侧按钮 → 全部显示」，或者按 Alt+M 打开阅读布局。隐藏入口会保留对应数据。
+
+在初始文库页打开右侧面板时，原来的条目详情栏会暂时收起。可用宽度较小时，左侧分类也会暂时收起。关闭面板即可恢复。未打开论文时，点「页边」「贴纸」「笔记」「对读」或「研读」可先选择 PDF。选择列表的宽度单独保存。
 
 再次点击当前按钮或按 Alt+0 回到单栏。当前按钮旁的小箭头提供更多操作。拖动分隔线调整宽高，双击分隔线恢复默认大小。
 
@@ -42,6 +44,6 @@ python src/build.py
 python src/package.py
 ```
 
-构建输出位于 work/release，安装程序和工程 ZIP 位于 outputs。需要回归测试时，先退出读者，安装 reportlab 和 Pillow，运行 `python src/fixtures.py`、`python src/build.py --test`，再启动 `work\trial\读者.exe`。测试会在独立的 DuzheReaderTest02 下创建样例、写入批注并生成 suite.json。测试版仅用于自动测试。不要用测试版管理正式文献。
+构建输出位于 work/release，安装程序和工程 ZIP 位于 outputs。需要回归测试时，先退出读者，安装 reportlab 和 Pillow，运行 `python src/fixtures.py`、`python src/build.py --test`，再启动 `work\trial\读者.exe`。测试会在独立的 DuzheReaderTest04 下创建样例、写入批注并生成 suite.json。测试版仅用于自动测试。不要用测试版管理正式文献。
 
 本版本基于 Zotero 10.0.12 程序副本和阅读器定制，修改了应用标识、界面、数据隔离、文件导入和启动流程。采用上游预编译 Gecko 运行环境。本机个人版没有数字签名，与 Zotero 官方无隶属关系。上游项目见 [Zotero](https://github.com/zotero/zotero) 和 [Zotero Reader](https://github.com/zotero/reader)。定制代码按 AGPL-3.0 提供，见 COPYING。工程包不含全部上游对应源码、运行环境源码和第三方许可材料，公开分发前需补齐。

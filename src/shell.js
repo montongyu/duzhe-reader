@@ -164,10 +164,20 @@ async function jump(src){
  }
 }
 function source(){return current()?{key:current().key,page:page()}:{}}
+function pickingPaper(){
+ return ['margin','sticky','editor','study','compare'].includes(mode)&&!current();
+}
+function widthKey(){return pickingPaper()?'picker':mode}
 function width(){
- if(mode==='compare'&&!state.width.compare)return Math.floor((deck.parentElement.clientWidth-split.offsetWidth)/2);
- const pct=state.width[mode]||({shelf:31,margin:27,editor:34,space:30}[mode]||48);
- return clamp(Math.round(window.innerWidth*pct/100),255,Math.max(255,window.innerWidth-350));
+ const available=Math.max(0,deck.parentElement.clientWidth-split.offsetWidth);
+ const library=T.selectedID==='zotero-pane';
+ const key=widthKey();
+ const preferred=state.width[key];
+ if(key==='compare'&&!preferred)return Math.floor(available/2);
+ const pct=preferred||({shelf:31,picker:31,margin:27,editor:34,space:30}[key]||48);
+ const min=Math.min(255,Math.floor(available*.45));
+ const keep=library&&available>=575+min&&!preferred?575:library?375:350;
+ return clamp(Math.round(available*pct/100),min,Math.max(min,available-keep));
 }
 function resize(){
  if(!mode)return;if(mode==='compare'&&state.vertical&&secondary){box.style.width='100%';return}
@@ -179,18 +189,16 @@ function render(m=mode){
  editor=null;editorMenu=null;activeBoard=null;cleanup.splice(0).forEach(f=>{try{f()}catch(e){Z.logError(e)}});
  if(m==='space'&&mode!=='space'&&generation>1)state.previous=mode;mode=m;state.mode=m;box.replaceChildren();
  box.dataset.mode=m;
- const full=m==='board'&&state.full;
+ const full=m==='board'&&state.full,overlay=m==='sticky'&&!!current();
  document.documentElement.classList.toggle('dz-open',!!m);
- box.style.display=m&&m!=='sticky'?'flex':'none';
- split.style.display=m&&!full&&m!=='sticky'?'block':'none';
+ box.style.display=m&&!overlay?'flex':'none';
+ split.style.display=m&&!full&&!overlay?'block':'none';
  deck.style.setProperty('display',full?'none':'','important');
  resize();
  updateToolbar();
  if(!m){save();return}
  const panel=el('div',box,'dz-panel');
- if(['margin','sticky','editor','study','compare'].includes(m)&&!current()){
-  box.style.display='flex';split.style.display='block';
-
+ if(pickingPaper()){
   guard(paperList)(panel,openPDF);
  }else{
   const fn=({shelf:library,margin:margin,sticky:stickies,editor:editNote,board:canvas,study:study,compare:compare,space:spaces})[m];
@@ -231,8 +239,8 @@ async function boot(){
   view.append(document.createXULElement('menuseparator'),menu);
  }
  split=el('div');split.id='dz-split';box=el('div',null,'dz');box.id='dz-box';deck.after(split,box);
- let w;drag(split,dx=>{state.width[mode]=clamp((w-dx)/window.innerWidth*100,18,78);resize()},save,()=>{w=box.clientWidth});
- split.ondblclick=()=>{if(mode==='compare'&&state.vertical&&secondary){delete state.compareHeight;box.style.height='calc(50% - 3px)'}else{delete state.width[mode];resize()}save()};
+ widthDrag();
+ split.ondblclick=()=>{if(mode==='compare'&&state.vertical&&secondary){delete state.compareHeight;box.style.height='calc(50% - 3px)'}else{delete state.width[widthKey()];resize()}save()};
  bar.onwheel=e=>{if(bar.scrollWidth>bar.clientWidth){e.preventDefault();bar.scrollLeft+=e.deltaY||e.deltaX}};
  window.addEventListener('resize',resize);
  window.addEventListener('keydown',e=>{
@@ -243,7 +251,7 @@ async function boot(){
  },true);
  lastTab=T.selectedID;
  let prevItem=current()?.key,prevSelection='',prevPage=-1;
- const tick=setInterval(guard(()=>{
+ const refresh=guard(()=>{
   const key=current()?.key;
   if(lastTab!==T.selectedID||key!==prevItem){
    lastTab=T.selectedID;prevItem=key;prevPage=-1;
@@ -257,9 +265,15 @@ async function boot(){
    let selection=ZoteroPane.getSelectedItems(true).join();
    if(selection!==prevSelection){prevSelection=selection;render()}
   }
- }),450);
+ });
+ // Tab changes must remove overlays before the next paint. The timer
+ // still tracks late reader initialization, scrolling and item selection.
+ const tabWatch=Z.Notifier.registerObserver({notify(action){
+  if(action==='select')queueMicrotask(refresh);
+ }},['tab'],'duzhe-layout');
+ const tick=setInterval(refresh,450);
  window.addEventListener('close',()=>{if(editor?.isConnected)editor.saveSync();flush()},true);
- window.addEventListener('unload',()=>{clearInterval(tick);if(saveTimer)flush()},{once:true});
+ window.addEventListener('unload',()=>{clearInterval(tick);Z.Notifier.unregisterObserver(tabWatch);if(saveTimer)flush()},{once:true});
 
  window.Duzhe={rank,render,state,flush,addNote,board,insert,jump,save,mode:()=>mode,view:()=>activeBoard,markRole,saveSpace,restore,editor:()=>editor,compareTarget:()=>secondary,attach,writeExport,makeTree,grab,selection,undo,dropCard,entries,category,isPDF,noteIndex};
  refreshTitles();

@@ -1,6 +1,6 @@
 window.dzErrors=[];
 window.addEventListener('load',async()=>{
- const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest02");
+ const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest04");
  const put=o=>IOUtils.writeUTF8(root+'\\suite.json',JSON.stringify({...o,errors:dzErrors},null,2));
  let res={},D;
  const delay=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -9,6 +9,15 @@ window.addEventListener('load',async()=>{
  if(Zotero.DataDirectory.dir.toLowerCase()!==(root+'\\library').toLowerCase())throw Error('not test library');
  D=window.Duzhe;if(!D)throw Error('boot error');
  res.offline=Services.io.offline;
+ const q=s=>document.querySelector(s);
+ const modes=['margin','editor','study','compare','space','board','shelf','sticky'];
+ const startup=Zotero_Tabs.selectedID==='zotero-pane';
+ if(startup){
+  if(D.mode())D.render('');
+  q('#dz-bar button[data-id="sticky"]').click();await delay(550);
+  res.initial={tabs:Zotero_Tabs._tabs.length,type:Zotero_Tabs.selectedType,mode:D.mode(),empty:!!q('#dz-box .dz-blank'),size:sizes()};
+  D.render('');res.startModes=await libraryMatrix();await put(res);
+ }
  const keyfile=root+'\\item.txt';
  if(!await IOUtils.exists(keyfile)){
   const original=await Zotero.Attachments.importFromFile({libraryID:Zotero.Libraries.userLibraryID,file:root+'\\paper.pdf',title:'Multi-scale features',moveFile:false});
@@ -23,9 +32,37 @@ window.addEventListener('load',async()=>{
  res.ranked=pref.key===second.key;
  res.keys=[a.key,second.key];res.reopened=D.state.notes.length;
  res.paired=D.state.docs[a.key]?.other===second.key&&D.state.docs[second.key]?.other===a.key;
- const q=s=>document.querySelector(s);
  const pdf=r=>r?._iframeWindow?.wrappedJSObject.document.querySelector('iframe').contentWindow.PDFViewerApplication;
  const r=Zotero.Reader.getByTabID(Zotero_Tabs.selectedID);
+ function bounds(sel){return rect(q(sel))}
+ function sizes(){
+  let obj={};
+  for(const id of ['tabs-deck','zotero-collections-pane','zotero-items-pane','zotero-item-pane','zotero-items-splitter','dz-split','dz-box'])obj[id]=bounds('#'+id);
+  const box=q('#dz-box').getBoundingClientRect();
+  obj.overrun=Math.max(0,...['zotero-collections-pane','zotero-items-pane','zotero-item-pane','zotero-items-splitter'].map(id=>q('#'+id).getBoundingClientRect().right-box.left));
+  obj.hits=[.1,.5,.9].map(x=>box.width&&q('#dz-box').contains(document.elementFromPoint(box.left+x*box.width,box.top+96)));
+  obj.picker=!!q('#dz-box .dz-list .dz-pdf');
+  return obj;
+ };
+ async function libraryMatrix(){
+  D.render('');Zotero_Tabs.select('zotero-pane');await delay(720);
+  const out={normal:bounds('#zotero-item-pane')};
+  for(const m of modes){
+   q('#dz-bar button[data-id="'+m+'"]').click();await delay(310);
+   out[m]=sizes();
+  }
+  D.render('');await delay(250);
+  out.reset=bounds('#zotero-item-pane');
+  out.pass=modes.every(m=>out[m].overrun===0&&out[m].hits.every(Boolean)&&out[m]['dz-box'][2]>0)
+   &&JSON.stringify(out.normal)===JSON.stringify(out.reset);
+  if(!out.pass)throw Error('Library pane geometry mismatch: '+JSON.stringify(out).slice(0,250));
+  return out;
+ }
+ res.library=await libraryMatrix();await put(res);
+ D.render('sticky');await delay(550);
+ q('#dz-box .dz-list button.dz-pdf')?.click();await delay(950);
+ res.openFromPicker=[D.mode(),Zotero_Tabs.selectedType,bounds('#dz-box'),!!q('.dz-layer')];
+ D.render('');Zotero_Tabs.select(r.tabID);await delay(850);
  if(!D.state.notes.some(n=>n.src.key===a.key)){
   let n=D.addNote();n.text="细节保留与感受野之间如何平衡？";n.src.page=0;n.src.fy=.43;
  }
@@ -74,14 +111,17 @@ window.addEventListener('load',async()=>{
  res.fitPair=[pdf(r).pdfViewer.currentScaleValue,pdf(r2).pdfViewer.currentScaleValue];
  await delay(320);
  const showSettings=async()=>{
+  for(let attempt=0;attempt<3;attempt++){
   q('#dz-bar button[data-id="shelf"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,screenX:850,screenY:120}));
-  await delay(700);
+  await delay(450);if(q('#dz-popup [data-switch]'))return;
+  }
  };
  const visible=()=>Array.from(document.querySelectorAll('#dz-bar button:not(.dz-more):not([hidden])'),v=>v.dataset.id);
  res.visibleStart=visible();res.viewMenu=!!q('#menu_viewPopup #dz-view');
  await showSettings();
  res.hiddenOnRestart=D.state.hiddenButtons?.includes('board')&&!visible().includes('board');
  const command=async sel=>{
+  if(!q(sel))throw Error('Missing menu item '+sel);
   q(sel).doCommand();await delay(350);q('#dz-popup')?.hidePopup();await delay(260);
  };
  const boardSwitch='#dz-popup [data-switch="board"]';
@@ -132,13 +172,20 @@ window.addEventListener('load',async()=>{
  viewer.container.scrollTop=other.container.scrollTop=0;
  await delay(500);
  res.pageOrigins=[viewer,other].map(v=>{const z=v.getPageView(0).div.getBoundingClientRect();return [z.top,z.width]});
- res.complete=true;await put(res);
+ D.render('');Zotero_Tabs.select('zotero-pane');await delay(650);
+ const sampleTabs=Zotero_Tabs._tabs.filter(t=>[a.id,second.id].includes(t.data?.itemID)).map(t=>t.id);
+ if(sampleTabs.length)Zotero_Tabs.close(sampleTabs);
+ await delay(650);res.noReader=await libraryMatrix();res.complete=true;
+ D.render('sticky');await delay(650);res.last=sizes();await put(res);
  let busy=false;
  setInterval(async()=>{
   if(busy)return;busy=true;
   try{
    const p=root+'\\request.txt';if(await IOUtils.exists(p)){
     let m=(await IOUtils.readUTF8(p)).trim();await IOUtils.remove(p);
+    if(m==='library'){Zotero_Tabs.select('zotero-pane');await delay(600);D.render('sticky');await delay(500);res.last=sizes();await put(res)}
+    if(m==='matrix'){res.narrow=await libraryMatrix();D.render('sticky');await put(res)}
+    if(m==='read'){await Zotero.Reader.open(a.id);await delay(850);await run('margin')}
     if(m==='vertical'){D.state.vertical=!D.state.vertical;m='compare'}
     if(m==='restore'){let s=D.saveSpace('test');D.render('');await D.restore(s);res.restored=D.mode();await put(res)}
     if(['margin','sticky','editor','study','board','shelf','space','compare'].includes(m))await run(m)

@@ -70,7 +70,23 @@
 #dz-box note-editor iframe{min-height:70px}
 #dz-split.horizontal{height:6px;width:100%;cursor:row-resize;background:#9994}
 .dz-open #tabs-deck,.dz-open #tabs-deck>tab-content,.dz-open #tabs-deck browser.reader{min-width:0!important;min-height:0!important}
+/* In the library, our dock replaces the native item pane. Keep the
+   two native splitters' persisted states and preferred sizes untouched. */
 .dz-open #tabs-deck{flex:1 1 0!important}
+.dz-open #zotero-pane{overflow:clip!important;container-type:inline-size;container-name:dz-library}
+.dz-open :is(#zotero-item-pane,#zotero-items-splitter,#zotero-tb-toggle-item-pane-stacked){display:none!important}
+.dz-open :is(#zotero-trees,#zotero-layout-switcher,#zotero-items-pane-container,#zotero-items-pane,#zotero-items-toolbar){min-width:0!important}
+.dz-open #zotero-items-pane-container{flex:1 1 auto!important;height:auto!important;overflow:hidden}
+.dz-open #zotero-collections-pane{max-width:max(200px,calc(100% - 375px))!important}
+@container dz-library (width < 575px){
+ .dz-open :is(#zotero-collections-pane,#zotero-collections-splitter){display:none!important}
+}
+.dz-open #zotero-toolbar-item-tree{min-width:0;overflow-x:auto;scrollbar-width:thin}
+#dz-box{isolation:isolate}
+#dz-box .dz-list{flex:1;overflow-x:hidden}
+#dz-box .dz-pdf{overflow-wrap:anywhere}
+#dz-box .dz-tools input{min-width:0;width:0}
+#dz-box .dz-tools select{max-width:46%}
 .dz-open #zotero-pane-stack>hbox{min-height:0!important;overflow:hidden}
 .dz-open #tabs-deck>tab-content[style*="fixed"]{-moz-subtree-hidden-only-visually:0!important}
 .dz button{height:auto!important;max-height:none!important;justify-content:center}
