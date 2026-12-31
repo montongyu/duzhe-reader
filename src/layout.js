@@ -18,8 +18,10 @@ async function openSecondary(right){
 }
 function study(p){
  const top=el('div',p,'dz-stack'),grip=el('div',p,'dz-rule'),bottom=el('div',p,'dz-stack');
+ p.style.flexDirection=(state.across?'row':'column')+(state.flip?'-reverse':'');
+ grip.classList.toggle('across',!!state.across);
  const update=()=>top.style.flex='0 0 '+state.ratio+'%';update();
- let start;drag(grip,(_,y)=>{state.ratio=clamp(start+y/p.clientHeight*100,20,73);update()},save,()=>{start=state.ratio});
+ let start;drag(grip,(x,y)=>{state.ratio=clamp(start+(state.flip?-1:1)*(state.across?x/p.clientWidth:y/p.clientHeight)*100,20,73);update()},save,()=>{start=state.ratio});
  grip.ondblclick=()=>{state.ratio=42;update();save()};
  canvas(bottom);return editNote(top);
 }
@@ -36,7 +38,7 @@ function fitPair(align=false){
  }
  return true;
 }
-function compareChoices({add,line}){
+function compareChoices({add,line,group}){
  const a=current(),d=docInfo(a),right=secondary?._item;
  if(!a||!right||mode!=='compare')return;
  add('更换第二篇文献…',()=>{delete d.other;render()});
@@ -46,15 +48,17 @@ function compareChoices({add,line}){
  add('适合宽度并对齐当前页',()=>fitPair(true));
  add('在新窗口打开第二篇',()=>Z.Reader.open(right.id,null,{openInWindow:true}));
  line();
+ anchorsMenu({add,group},d,right);
  add('同步滚动',()=>{state.link=!state.link;save()},!!state.link);
  add('同步缩放',()=>{state.linkZoom=!state.linkZoom;save()},!!state.linkZoom);
 }
 async function compare(p){
  const a=current(),d=docInfo(a),right=byKey(d.other);
- const well=el('div',p,'dz-stack');
+ let well;
  if(!isPDF(right)||right.parentItem?.deleted||right.key===a.key){
-  return paperList(well,v=>{d.other=v.key;render()},a.key);
+  return paperList(p,v=>{d.other=v.key;render()},a.key);
  }
+ well=pairedPane(p);
  const r=await openSecondary(right);
  if(!well.isConnected||!r||current()!==a||r.tabID===T.selectedID)return;
  secondary=r;
@@ -103,7 +107,7 @@ async function compare(p){
    else for(let i=0;i<2;i++){
     let other=views[1-i],c=other.container;
     if(state.linkZoom&&Math.abs(scales[i]-zval[i])>.002){other.currentScale=scales[i];busy=2;break}
-    if(state.link&&Math.abs(pos[i]-prior[i])>.00001){c.scrollTop=pos[i]*(c.scrollHeight-c.clientHeight);busy=1;break}
+    if(state.link&&Math.abs(pos[i]-prior[i])>.00001){c.scrollTop=remap(pos[i],d.anchors?.[right.key]||[],i===1)*(c.scrollHeight-c.clientHeight);busy=1;break}
    }
    prior=pos;zval=scales;
   }catch{}
@@ -111,13 +115,14 @@ async function compare(p){
  cleanup.push(()=>clearInterval(timer));
 }
 function widthDrag(){
- let w;drag(split,dx=>{state.width[widthKey()]=clamp((w-dx)/Math.max(1,deck.parentElement.clientWidth-split.offsetWidth)*100,8,85);resize()},save,()=>{w=box.clientWidth});
+ let w;drag(split,dx=>{state.width[widthKey()]=clamp((w+(isLeft()?dx:-dx))/Math.max(1,deck.parentElement.clientWidth-split.offsetWidth)*100,8,85);resize()},save,()=>{w=box.clientWidth});
 }
 function saveSpace(name){
  if(!name?.trim())return;
  const prev=state.previous;
  let entry={name:name.trim(),id:uid(),src:source(),layout:mode==='space'?prev:mode,board:board().id,ratio:state.ratio,width:{...state.width},vertical:state.vertical,other:docInfo().other,note:docInfo().note,
   tabs:Z.Reader._readers.filter(r=>r.tabID&&r._item&&isPDF(r._item)).map(r=>({key:r._item.key,page:Math.max(0,(pdf(r)?.page||1)-1),zoom:pdf(r)?.pdfViewer?.currentScaleValue})),
+  docks:{...state.docks},flip:state.flip,across:state.across,companion:state.companion,flipPair:state.flipPair,pairRatio:state.pairRatio,
   viewport:{x:board().x,y:board().y,zoom:board().zoom},full:state.full,compareHeight:state.compareHeight,link:state.link,linkZoom:state.linkZoom};
  state.spaces.unshift(entry);save();return entry;
 }
@@ -133,7 +138,7 @@ async function restore(entry){
   await jump(entry.src);
   const d=docInfo(byKey(entry.src.key));d.other=entry.other;d.note=entry.note;
  }else T.select('zotero-pane');
- Object.assign(state,{board:entry.board,width:{...entry.width},ratio:entry.ratio,vertical:entry.vertical,full:entry.full,compareHeight:entry.compareHeight,link:entry.link,linkZoom:entry.linkZoom});
+ Object.assign(state,{docks:{...entry.docks},flip:entry.flip,across:entry.across,companion:entry.companion,flipPair:entry.flipPair,pairRatio:entry.pairRatio,board:entry.board,width:{...entry.width},ratio:entry.ratio,vertical:entry.vertical,full:entry.full,compareHeight:entry.compareHeight,link:entry.link,linkZoom:entry.linkZoom});
  if(board().id===entry.board)Object.assign(board(),entry.viewport);else{state.board=board().id;missing++}
  render(entry.layout||'');toast('已恢复「'+entry.name+'」'+(missing?'，有 '+missing+' 份附件不可用':''));
 }

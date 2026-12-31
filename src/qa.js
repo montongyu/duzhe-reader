@@ -23,6 +23,13 @@ window.runDuzheChecks=async()=>{
   check(copyBoard(temp).nodes[0].id!==card.id,'duplicate');
   const child=insert({text:'child'});check(changeParent(temp,child,card)&&!changeParent(temp,card,child),'parentCycle');
   arrange(temp,'down');check(child.y>card.y&&outline(temp).includes('  - child'),'mindOutline');
+  state.companion='study';state.docks={compare:'left'};render('compare');
+  try{
+   for(let i=0;i<80&&(!secondary||!activeBoard);i++)await later(60);
+   await later(350);
+   check(secondary&&activeBoard&&box.getBoundingClientRect().left<deck.getBoundingClientRect().left,'companionLeft');
+   const snapshot=saveSpace('temp');check(snapshot.companion==='study'&&snapshot.docks.compare==='left','dockSave');state.spaces.shift();
+  }finally{state.companion='';state.docks={};render('board')}
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);

@@ -16,3 +16,8 @@ assert.equal(canParent(b,nodes[0],nodes[4999]),false);
 for(const dir of ['right','left','down']){arrange(b,dir);assert.ok(Number.isFinite(nodes.at(-1).y))}
 b.edges.push({from:4999,to:0});assert.equal(forest(b).list.length,5000);
 `);
+
+test(['dock'],`
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+for(let i=0;i<=100;i++){const x=i/100,ps=[[.1,.25],[.6,.7]];assert.ok(Math.abs(x-remap(remap(x,ps,false),ps,true))<1e-8)}
+`);

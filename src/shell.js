@@ -85,7 +85,10 @@ function setupToolbar(){
     else if(id==='board'&&activeBoard)activeBoard.choices(menu);
     else if(id==='editor'&&editorMenu)editorMenu(menu);
     else if(['margin','sticky'].includes(id)&&current())menu.add(id==='sticky'?'新建便利贴':'新建页边笔记',()=>addNote()).setAttribute('acceltext','Alt+N');
-    else layoutChoices(pop);
+    else {layoutChoices(pop);return}
+    dockMenu(menu);
+    if(id==='compare'&&activeBoard)menu.group('画布操作',activeBoard.choices);
+    if(id==='compare'&&editorMenu)menu.group('阅读笔记',editorMenu);
    }),name+'选项','dz-more');
    more.dataset.id=id;more.setAttribute('aria-label',more.title);more.setAttribute('aria-haspopup','menu');
   }
@@ -95,6 +98,7 @@ function setupToolbar(){
 function layoutChoices(pop){
  const menu=menuBuilder(pop),{add,line,group}=menu;
  if(mode==='compare'&&secondary){compareChoices(menu);line()}
+ dockMenu(menu);
  if(activeBoard){group('画布操作',activeBoard.choices);line()}
  if(editorMenu){group('阅读笔记',editorMenu);line()}
  if(current())add(mode==='sticky'?'新建便利贴':'新建页边笔记',()=>addNote()).setAttribute('acceltext','Alt+N');
@@ -193,6 +197,8 @@ function render(m=mode){
  editor=null;editorMenu=null;activeBoard=null;cleanup.splice(0).forEach(f=>{try{f()}catch(e){Z.logError(e)}});
  if(m==='space'&&mode!=='space'&&generation>1)state.previous=mode;mode=m;state.mode=m;box.replaceChildren();
  box.dataset.mode=m;
+ box.style.order=isLeft()?'-2':'';
+ split.style.order=isLeft()?'-1':'';
  const full=m==='board'&&state.full,overlay=m==='sticky'&&!!current();
  document.documentElement.classList.toggle('dz-open',!!m);
  box.style.display=m&&!overlay?'flex':'none';
