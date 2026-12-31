@@ -107,3 +107,11 @@
 .dz-float .dz-row{flex-wrap:nowrap}
 .dz-float{min-width:245px}
 .dz-float textarea{resize:vertical}
+
+.dz-map{position:absolute;right:8px;bottom:8px;width:min(150px,32%);height:auto;background:var(--material-background);border:1px solid var(--stroke-secondary);cursor:crosshair}
+.dz-marquee{position:absolute;background:#477ff119;border:1px solid var(--color-accent);pointer-events:none}
+.dz-resizer{position:absolute;right:1px;bottom:1px;width:12px;height:12px;cursor:nwse-resize;z-index:1}
+.dz-node:hover .dz-resizer{background:linear-gradient(135deg,transparent 50%,var(--fill-tertiary) 52%,transparent 60%,var(--fill-tertiary) 68%,transparent 72%)}
+.dz-node.fixed{display:flex;flex-direction:column;overflow:auto}
+.dz-node.fixed .body{max-height:none;flex:1;min-height:24px}
+.dz-node:has(textarea){height:auto!important;min-height:150px}

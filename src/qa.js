@@ -18,6 +18,9 @@ window.runDuzheChecks=async()=>{
   state.notes=state.notes.filter(n=>n!==note);
   const preview=document.createElementNS(H,'div');formatted(preview,'**test** $x^2$');
   check(preview.querySelector('strong')&&preview.querySelector('math'),'offlineMath');
+  render('board');const card=temp.nodes[0];Object.assign(card,{w:321,h:160,text:'**title**'});temp.map=true;activeBoard.draw();
+  check(activeBoard.node(card).offsetWidth===321&&activeBoard.node(card).querySelector('strong')&&!activeBoard.stage.querySelector('.dz-map').hidden,'canvasSize');
+  check(copyBoard(temp).nodes[0].id!==card.id,'duplicate');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
