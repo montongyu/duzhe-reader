@@ -21,6 +21,8 @@ window.runDuzheChecks=async()=>{
   render('board');const card=temp.nodes[0];Object.assign(card,{w:321,h:160,text:'**title**'});temp.map=true;activeBoard.draw();
   check(activeBoard.node(card).offsetWidth===321&&activeBoard.node(card).querySelector('strong')&&!activeBoard.stage.querySelector('.dz-map').hidden,'canvasSize');
   check(copyBoard(temp).nodes[0].id!==card.id,'duplicate');
+  const child=insert({text:'child'});check(changeParent(temp,child,card)&&!changeParent(temp,card,child),'parentCycle');
+  arrange(temp,'down');check(child.y>card.y&&outline(temp).includes('  - child'),'mindOutline');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);

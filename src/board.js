@@ -17,23 +17,7 @@ function insert(data,point){
  if(!point)while(b.nodes.some(a=>Math.abs(a.x-n.x)<200&&Math.abs(a.y-n.y)<116))n.y+=132;
  b.nodes.push(n);activeBoard?.draw();save();return n;
 }
-function makeTree(b){
- checkpoint(b);
- const used=new Set(),nodes=new Map(b.nodes.map(n=>[n.id,n])),children=new Map();
- for(let l of b.edges){if(!children.has(l.from))children.set(l.from,[]);children.get(l.from).push(l.to)}
- let y=0;
- function place(n,depth){
-  if(!n||used.has(n.id))return;
-  used.add(n.id);n.x=depth*277;
-  const before=y;
-  for(const id of children.get(n.id)||[])place(nodes.get(id),depth+1);
-  if(before===y)y+=Math.max(168,(activeBoard?.node(n)?.offsetHeight||120)+42);
-  n.y=(before+y)/2-65;
- }
- for(const n of b.nodes)if(!b.edges.some(e=>e.to===n.id))place(n,0);
- for(const n of b.nodes)place(n,0);
- save();
-}
+function makeTree(b){checkpoint(b);arrange(b,b.direction);save()}
 const cardBody=n=>[n.text,n.note&&noteText(n.note)].filter(Boolean).join('\n');
 function citation(s){
  if(!s?.key)return '';
@@ -127,7 +111,44 @@ function canvas(p){
   if(b.nodes.includes(n)&&n.text!==field.value){checkpoint(b);n.text=field.value;save()}
  }
  cleanup.push(finishCard);
- function choices({add,line,group},point){
+ function tree(direction){
+  checkpoint(b);b.direction=direction;
+  arrange(b,direction,n=>node(n)?.offsetHeight||n.h||135);draw();fit();
+ }
+ function focusNode(n){
+  selected=new Set([n.id]);draw();center(n);stage.focus();
+ }
+ function branch(n,sibling){
+  const text=prompt(sibling?'同级主题':'子主题');if(!text?.trim())return;
+  const p=sibling?forest(b).parents.get(n.id):n;
+  const child=insert({text:text.trim()});
+  if(p){p.fold=false;b.edges.push({from:p.id,to:child.id,id:uid()})}
+  arrange(b,b.direction);focusNode(child);
+ }
+ function topics(m,n){
+  if(n){
+   m.add('新建子主题…',()=>branch(n,false)).setAttribute('acceltext','Tab');
+   m.add('新建同级主题…',()=>branch(n,true)).setAttribute('acceltext','Enter');
+   m.group('主题图标',g=>{for(const symbol of ['','★','✓','?','!','◆','⚑'])g.add(symbol||'无',()=>{checkpoint(b);n.symbol=symbol;draw()},(n.symbol||'')===symbol)});
+  }
+  m.group('思维导图',g=>{
+   for(const [dir,l] of [['right','向右展开'],['left','向左展开'],['down','向下展开']])g.add(l,()=>tree(dir));
+   g.add('展开所有分支',()=>{checkpoint(b);b.nodes.forEach(n=>n.fold=false);draw();fit()});
+   g.add('大纲视图',()=>{
+    const pane=el('div',stage,'dz-outline dz-scroll');
+    const close=()=>{pane.remove();stage.focus()};
+    icon(pane,'cross','关闭大纲',close).focus();
+    pane.onkeydown=e=>{if(e.key==='Escape')close()};
+    for(const v of forest(b).list){
+     const a=v.node,name=[a.symbol,cardBody(a),citation(a.src)].filter(Boolean).join(' · ')||'图片';
+     const item=button(pane,name,()=>{close();if(hidden.has(a.id))b.nodes.forEach(n=>n.fold=false);focusNode(a)},name,'item');
+     item.style.paddingLeft=(Math.min(v.depth,12)*15+8)+'px';
+    }
+   });
+   g.add('导出大纲…',async()=>{const path=await pick('导出大纲','md',b.name+'.md');if(path)await IOUtils.writeUTF8(path,outline(b))});
+  });
+ }
+ function choices({add,line,group},point,target){
   add('新建卡片…',()=>{const text=prompt('卡片内容');if(text){const n=insert({text},point);if(!point)center(n)}});
   if(current()&&!(mode==='board'&&state.full)){
    add('摘录选中文字',()=>{const s=selection();if(s)center(insert(s));else toast('未选择文字')});
@@ -143,7 +164,7 @@ function canvas(p){
   });
   add('对齐到网格',()=>{b.snap=!b.snap;save()},!!b.snap);
   add('显示缩略图',()=>{b.map=!b.map;update()},!!b.map);
-  add('整理为思维导图',()=>{makeTree(b);draw();fit()});
+  topics({add,line,group},target);
   add('分组…',()=>{
    let nodes=b.nodes.filter(n=>selected.has(n.id));
    if(nodes.length<2)return toast('请先选中至少两张卡片');
@@ -177,11 +198,15 @@ function canvas(p){
  stage.oncontextmenu=e=>{
   if(e.target.closest('textarea,input')||e.target.closest('.body')&&window.getSelection()?.toString())return;
   const point=pt(e),card=e.target.closest('.dz-node'),n=b.nodes.find(n=>node(n)===card);
-  popupMenu(stage,pop=>{const m=menuBuilder(pop);if(n)cardStyle(m,b,n,draw);choices(m,point)},e);
+  popupMenu(stage,pop=>{const m=menuBuilder(pop);if(n)cardStyle(m,b,n,draw);choices(m,point,n)},e);
  };
  stage.tabIndex=0;stage.setAttribute('aria-label',b.name);
  stage.onkeydown=e=>{
   if(e.target!==stage)return;
+  const sel=selected.size===1&&b.nodes.find(n=>selected.has(n.id));
+  if(sel&&['Tab','Enter'].includes(e.key)&&!e.shiftKey){
+   e.preventDefault();e.stopPropagation();branch(sel,e.key==='Enter');return;
+  }
   if(e.ctrlKey&&['z','y'].includes(e.key.toLowerCase())){e.stopPropagation();e.preventDefault();undo(b,e.shiftKey||e.key.toLowerCase()==='y')}
   if(e.key==='Escape'){first=null;selected.clear();draw()}
  };
@@ -263,6 +288,7 @@ function canvas(p){
    const move=()=>{card.style.left=n.x+'px';card.style.top=n.y+'px'};move();
    if(n.group&&n.src?.key)el('div',card,'dz-caption',n.group)
    const grip=el('span',head,'dz-grow',n.src?.key?citation(n.src):n.group||'');
+   if(n.symbol)grip.textContent=n.symbol+' '+grip.textContent;
    grip.title=grip.textContent;
    if(n.src?.key)icon(head,'show-item','定位到来源',async()=>{if(state.full&&mode==='board'){state.full=false;render()}await jump(n.src)}).classList.add('dz-source');
    if(b.edges.some(e=>e.from===n.id))icon(head,n.fold?'plus':'minus','折叠或展开分支',()=>{checkpoint(b);n.fold=!n.fold;draw()});
@@ -286,11 +312,27 @@ function canvas(p){
    if(n.src?.key){
     card.ondblclick=guard(e=>{if(!e.target.closest('button,textarea'))card.querySelector('.dz-source').click()});
    }
-   let x,y,group;
-   drag(head,(dx,dy)=>{for(const [t,px,py] of group){const round=v=>b.snap?Math.round(v/12)*12:v;t.x=round(px+dx/b.zoom);t.y=round(py+dy/b.zoom);node(t).style.left=t.x+'px';node(t).style.top=t.y+'px'}wires()},update,e=>{
+   let target,reparent,group;
+   function finishMove(){
+    if(target&&changeParent(b,n,target))treeAfterMove();
+    else if(reparent){if(target)toast('不能连接到自己的子主题');draw()}
+    else update();
+   }
+   function treeAfterMove(){arrange(b,b.direction);focusNode(n)}
+   drag(head,(dx,dy,e)=>{
+    if(reparent){
+     const point=pt(e);
+     if(target)node(target)?.classList.remove('focused');
+     target=b.nodes.find(a=>a!==n&&node(a)&&point.x>=a.x&&point.x<=a.x+node(a).offsetWidth&&point.y>=a.y&&point.y<=a.y+node(a).offsetHeight);
+     if(target)node(target).classList.add('focused');return;
+    }
+    if(dx||dy){if(!group.started)checkpoint(b);group.started=true}
+    for(const [t,px,py] of group){const round=v=>b.snap?Math.round(v/12)*12:v;t.x=round(px+dx/b.zoom);t.y=round(py+dy/b.zoom);node(t).style.left=t.x+'px';node(t).style.top=t.y+'px'}wires()},finishMove,e=>{
     if(e.target.closest('button'))return false;
     if(e.ctrlKey){if(selected.has(n.id))selected.delete(n.id);else selected.add(n.id);card.classList.toggle('focused',selected.has(n.id));return false}
-    stage.focus();checkpoint(b);group=b.nodes.filter(t=>!hidden.has(t.id)&&(t===n||!e.shiftKey&&(n.group&&t.group===n.group||selected.has(n.id)&&selected.has(t.id)))).map(t=>[t,t.x,t.y]);
+    stage.focus();reparent=e.altKey;target=null;
+    if(!selected.has(n.id)){selected=new Set([n.id]);for(const c of map.values())c.classList.toggle('focused',c===card)}
+    group=b.nodes.filter(t=>!hidden.has(t.id)&&(t===n||!e.shiftKey&&(n.group&&t.group===n.group||selected.has(n.id)&&selected.has(t.id)))).map(t=>[t,t.x,t.y]);
    });
   }
   wires();update();

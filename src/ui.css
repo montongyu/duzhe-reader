@@ -115,3 +115,5 @@
 .dz-node.fixed{display:flex;flex-direction:column;overflow:auto}
 .dz-node.fixed .body{max-height:none;flex:1;min-height:24px}
 .dz-node:has(textarea){height:auto!important;min-height:150px}
+.dz-outline{position:absolute;inset:0;z-index:2;background:var(--bg);cursor:default}
+.dz-outline button.item{width:100%;display:block;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
