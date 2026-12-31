@@ -1,0 +1,22 @@
+// Loaded only in isolated test builds.
+window.runDuzheChecks=async()=>{
+ const checks=[];
+ function check(value,name){if(!value)throw Error('Failed check: '+name);checks.push(name)}
+ const orig=state.board;
+ const temp=newBoard('QA');state.boards.push(temp);state.board=temp.id;
+ try{
+  render('board');await later(120);
+  const first=insert({text:'draft'});
+  const el=activeBoard.node(first);
+  el.querySelector('[aria-label="编辑"]').click();
+  const input=el.querySelector('textarea');
+  input.value='saved';input.dispatchEvent(new Event('input'));
+  render('margin');check(first.text==='saved','finishCardOnSwitch');
+  render('board');undo(temp);check(temp.nodes[0].text==='draft','undoDraft');
+  // TESTS
+ }finally{
+  render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
+  historyMap.delete(temp.id);await flush();
+ }
+ return checks;
+};

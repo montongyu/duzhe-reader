@@ -145,7 +145,10 @@ function newBoard(name){return {id:uid(),name,nodes:[],edges:[],x:28,y:36,zoom:1
 function board(){return state.boards.find(b=>b.id===state.board)||state.boards[0]}
 function reader(){return Z.Reader.getByTabID(T.selectedID)}
 function pdf(r=reader()){try{return r?._iframeWindow?.wrappedJSObject?.document.querySelector('iframe')?.contentWindow.PDFViewerApplication}catch{return null}}
-const byKey=k=>k&&Z.Items.getByLibraryAndKey(Z.Libraries.userLibraryID,k);
+function byKey(k){
+ if(typeof k!=='string'||!k)return null;
+ try{return Z.Items.getByLibraryAndKey(Z.Libraries.userLibraryID,k)}catch{return null}
+}
 const current=()=>{let a=reader()?._item;return isPDF(a)?a:null};
 const page=()=>Math.max(0,(pdf()?.page||1)-1);
 function label(item){
@@ -155,7 +158,7 @@ function label(item){
 function docInfo(item=current()){return item?(state.docs[item.key]??={}):{}}
 async function jump(src){
  const item=byKey(src.key);
- if(!item||item.deleted)return toast('未找到来源附件，请检查回收站',true);
+ if(!isPDF(item)||item.parentItem?.deleted)return toast('未找到来源附件，请检查回收站',true);
  const loc=src.ann&&byKey(src.ann)&&!byKey(src.ann).deleted?{annotationID:src.ann}:src.rect?{position:{pageIndex:src.page||0,rects:[src.rect]}}:{pageIndex:src.page||0};
  const opened=await Z.Reader.open(item.id,loc);
  if(!opened){
@@ -186,6 +189,7 @@ function resize(){
 function render(m=mode){
  generation++;
  if(editor?.isConnected)editor.saveSync();
+ activeBoard?.finishCard();
  editor=null;editorMenu=null;activeBoard=null;cleanup.splice(0).forEach(f=>{try{f()}catch(e){Z.logError(e)}});
  if(m==='space'&&mode!=='space'&&generation>1)state.previous=mode;mode=m;state.mode=m;box.replaceChildren();
  box.dataset.mode=m;
@@ -272,7 +276,7 @@ async function boot(){
   if(action==='select')queueMicrotask(refresh);
  }},['tab'],'duzhe-layout');
  const tick=setInterval(refresh,450);
- window.addEventListener('close',()=>{if(editor?.isConnected)editor.saveSync();flush()},true);
+ window.addEventListener('close',()=>{activeBoard?.finishCard();if(editor?.isConnected)editor.saveSync();flush()},true);
  window.addEventListener('unload',()=>{clearInterval(tick);Z.Notifier.unregisterObserver(tabWatch);if(saveTimer)flush()},{once:true});
 
  window.Duzhe={rank,render,state,flush,addNote,board,insert,jump,save,mode:()=>mode,view:()=>activeBoard,markRole,saveSpace,restore,editor:()=>editor,compareTarget:()=>secondary,attach,writeExport,makeTree,grab,selection,undo,dropCard,entries,category,isPDF,noteIndex};

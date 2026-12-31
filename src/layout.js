@@ -52,7 +52,7 @@ function compareChoices({add,line}){
 async function compare(p){
  const a=current(),d=docInfo(a),right=byKey(d.other);
  const well=el('div',p,'dz-stack');
- if(!isPDF(right)||right.key===a.key){
+ if(!isPDF(right)||right.parentItem?.deleted||right.key===a.key){
   return paperList(well,v=>{d.other=v.key;render()},a.key);
  }
  const r=await openSecondary(right);
@@ -134,7 +134,7 @@ async function restore(entry){
   const d=docInfo(byKey(entry.src.key));d.other=entry.other;d.note=entry.note;
  }else T.select('zotero-pane');
  Object.assign(state,{board:entry.board,width:{...entry.width},ratio:entry.ratio,vertical:entry.vertical,full:entry.full,compareHeight:entry.compareHeight,link:entry.link,linkZoom:entry.linkZoom});
- if(board().id===entry.board)Object.assign(board(),entry.viewport);
+ if(board().id===entry.board)Object.assign(board(),entry.viewport);else{state.board=board().id;missing++}
  render(entry.layout||'');toast('已恢复「'+entry.name+'」'+(missing?'，有 '+missing+' 份附件不可用':''));
 }
 function spaces(p){

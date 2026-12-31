@@ -1,7 +1,7 @@
 const roleList=[['original','英文原版'],['dual','中英双语'],['cn','中文版'],['extra','补充材料']];
 const isPDF=a=>a?.isAttachment()&&a.attachmentContentType==='application/pdf'&&!a.deleted;
 function role(a){return state.docs[a.key]?.role||(/双语|中英|英中|bilingual|dual[ _-]?lang/i.test(a.attachmentFilename+' '+label(a))?'dual':'original')}
-const category=a=>roleList.find(([v])=>v===role(a))[1];
+const category=a=>roleList.find(([v])=>v===role(a))?.[1]||'补充材料';
 function refreshTitles(){
  for(const t of T._tabs)if(t.type==='reader'&&t.data?.itemID)T.rename(t.id).catch(report);
 }

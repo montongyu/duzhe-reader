@@ -1,6 +1,6 @@
 window.dzErrors=[];
 window.addEventListener('load',async()=>{
- const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest04");
+ const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest05");
  const put=o=>IOUtils.writeUTF8(root+'\\suite.json',JSON.stringify({...o,errors:dzErrors},null,2));
  let res={},D;
  const delay=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -80,6 +80,7 @@ window.addEventListener('load',async()=>{
   text:'Boundary detail',comment:'比较不同尺度下的边界细节。',sortIndex:'00000|000010|00060',
   position:{pageIndex:0,rects:[[48,649,131,665]]}
  });
+ res.extra=await window.runDuzheChecks();await put(res);
  res.annotations=D.entries().length;
  res.index=(await D.noteIndex()).length;
  function rect(x){if(!x)return null;const {x:l,y,w,width,height}=x.getBoundingClientRect();return [l,y,width,height].map(Math.round)}

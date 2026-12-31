@@ -120,7 +120,13 @@ function capture(){
 }
 function canvas(p){
  const b=board();
- let first=null,selected=new Set(),hidden=new Set();
+ let first=null,selected=new Set(),hidden=new Set(),draft;
+ function finishCard(){
+  if(!draft)return;
+  const {n,field}=draft;draft=null;
+  if(b.nodes.includes(n)&&n.text!==field.value){checkpoint(b);n.text=field.value;save()}
+ }
+ cleanup.push(finishCard);
  function choices({add,line,group},point){
   add('新建卡片…',()=>{const text=prompt('卡片内容');if(text){const n=insert({text},point);if(!point)center(n)}});
   if(current()&&!(mode==='board'&&state.full)){
@@ -175,6 +181,7 @@ function canvas(p){
  }
  function center(n){b.x=stage.clientWidth/2-(n.x+110)*b.zoom;b.y=stage.clientHeight/2-(n.y+70)*b.zoom;update()}
  function fit(){
+  if(!stage.clientWidth||!stage.clientHeight)return;
   if(!b.nodes.length){Object.assign(b,{x:24,y:24,zoom:1});update();return}
   const visible=b.nodes.filter(n=>!hidden.has(n.id));if(!visible.length)return;
   const left=Math.min(...visible.map(n=>n.x)),top=Math.min(...visible.map(n=>n.y));
@@ -204,7 +211,7 @@ function canvas(p){
   }
  }
  function draw(){
-  hidden.clear();
+  finishCard();hidden.clear();
   for(const root of b.nodes.filter(t=>t.fold)){
    if(hidden.has(root.id))continue;
    const todo=[root.id],seen=new Set(todo);
@@ -233,9 +240,11 @@ function canvas(p){
     draw();
    });
    icon(head,'edit','编辑',()=>{
-    if(card.querySelector('textarea'))return;
-    const t=input(card,'卡片文字',n.text,true);t.focus();
-    const a=row(card);button(a,'保存',()=>{checkpoint(b);n.text=t.value;draw()},'保存','line');button(a,'取消',draw)
+    if(draft?.n===n){draft.field.focus();return}
+    if(draft){finishCard();draw();activeBoard.node(n)?.querySelector('[aria-label="编辑"]')?.click();return}
+    const t=input(card,'卡片文字',n.text,true);draft={n,field:t};t.focus();
+    t.onkeydown=e=>{if(e.key==='Escape'){draft=null;draw()}else if(e.ctrlKey&&e.key==='Enter')draw()};
+    const a=row(card);button(a,'保存',draw,'保存','line');button(a,'取消',()=>{draft=null;draw()})
    });
    icon(head,'cross','移除',()=>{checkpoint(b);b.nodes=b.nodes.filter(t=>t!==n);b.edges=b.edges.filter(t=>t.from!==n.id&&t.to!==n.id);first=null;draw()});
    if(n.image){const im=el('img',card);im.src=n.image;im.onload=wires}
@@ -252,7 +261,7 @@ function canvas(p){
   }
   wires();update();
  }
- activeBoard={choices,draw,fit,stage,node,center,zoom,drop:dropCard};draw();
+ activeBoard={finishCard,choices,draw,fit,stage,node,center,zoom,drop:dropCard};draw();
 }
 
 function grab(b,r=reader(),fr=frame(r)){
