@@ -23,6 +23,6 @@ with zipfile.ZipFile(root/'work/payload.zip','w',zipfile.ZIP_DEFLATED,compressle
   if f.is_file():z.write(f,f.relative_to(app))
 build('Setup.cs',root/'outputs/读者-安装程序.exe',True)
 with zipfile.ZipFile('outputs/读者-工程.zip','w',zipfile.ZIP_DEFLATED) as z:
- for f in [*Path('src').glob('*'),Path('README.md'),Path('work/package.json'),Path('work/package-lock.json')]:
+ for f in [*Path('src').glob('*'),Path('README.md'),Path('.gitignore'),Path('.gitattributes'),Path('work/package.json'),Path('work/package-lock.json')]:
   if f.is_file() and f.name!="smoke.js":z.write(f)
  z.write('COPYING')
