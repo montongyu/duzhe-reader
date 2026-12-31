@@ -51,6 +51,7 @@ function overview(parent,b,visible){
 }
 function cardStyle(m,b,n,draw){
  const change=fn=>{checkpoint(b);fn();draw()};
+ m.add('关联与反向引用',()=>showGraph('c'+n.id));
  m.group('标记颜色',g=>{
   for(const [label,color] of [['无',''],['黄色','#e5b32c'],['绿色','#43a766'],['蓝色','#4080e0'],['红色','#e75757'],['紫色','#a075d4']])
    g.add(label,()=>change(()=>n.color=color),(n.color||'')===color);

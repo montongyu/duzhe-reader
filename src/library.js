@@ -104,7 +104,7 @@ async function library(p){
   h.oncontextmenu=e=>show(e);
   function show(event){popupMenu(options,pop=>{
    const {add,line,group}=menuBuilder(pop);
-   add('打开',()=>openPDF(a));
+   add('打开',()=>openPDF(a));add('关联与反向引用',()=>showGraph('p'+a.key));
    if(current()&&current().key!==a.key)add('与当前文献对读',()=>{docInfo().other=a.key;render('compare')});
    if(parent)add('默认附件',()=>{docInfo(parent).prefer=docInfo(parent).prefer===a.key?null:a.key;render()},docInfo(parent).prefer===a.key);
    add('收藏',()=>{d.fav=!d.fav;render()},!!d.fav);

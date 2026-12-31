@@ -59,6 +59,7 @@ function rememberNote(n){
 }
 function noteTools(m,n,t){
  const d=n.layout||n;
+ m.add('关联与反向引用',()=>showGraph('n'+n.id));
  if(!t.readOnly)m.group('格式',sub=>formatTools(sub,t));
  m.add('标签…',()=>{const tags=prompt('笔记标签',d.tags||'');if(tags===null)return;rememberNote(n);d.tags=tags.trim();render()});
  m.add('插入图片…',async()=>{const image=await pickImage();if(image){rememberNote(n);d.image=image;render()}});

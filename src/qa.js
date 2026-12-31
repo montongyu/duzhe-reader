@@ -30,6 +30,13 @@ window.runDuzheChecks=async()=>{
    check(secondary&&activeBoard&&box.getBoundingClientRect().left<deck.getBoundingClientRect().left,'companionLeft');
    const snapshot=saveSpace('temp');check(snapshot.companion==='study'&&snapshot.docks.compare==='left','dockSave');state.spaces.shift();
   }finally{state.companion='';state.docks={};render('board')}
+  const prev=state.links;state.links=[];
+  try{
+   linkPair('p'+current().key,'c'+card.id);linkPair('p'+current().key,'c'+card.id);
+   await showGraph('c'+card.id);
+   check(state.links.length===1&&box.querySelector('.dz-graph')&&box.textContent.includes('← 文献'),'backlink');
+   const u=box.querySelector('[aria-label="取消关联"]');u.click();check(!state.links.length,'unlink');
+  }finally{state.links=prev;render('board')}
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
