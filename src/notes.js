@@ -86,6 +86,7 @@ function noteText(id){
  if(id?.startsWith('a-'))return byKey(id.slice(2))?.annotationComment;
  return state.notes.find(n=>n.id===id)?.text??state.noteTrash?.find(n=>n.id===id)?.text;
 }
+const annotationSaves=new Set();
 function card(n,p,sticky=false){
  let d=n.layout||n;
  const x=el('div',p,sticky?'dz-float':'dz-card dz-side');x.id=n.id;
@@ -139,12 +140,14 @@ function card(n,p,sticky=false){
   if(n.it){
    t.readOnly=!!n.it.annotationIsExternal;
    let dirty=false,timer;
-   const persist=guard(async()=>{
+   const commit=async()=>{
     clearTimeout(timer);
     if(!dirty||t.readOnly||n.it.deleted)return;
     dirty=false;n.it.annotationComment=t.value;
     try{await n.it.saveTx()}catch(e){dirty=true;throw e}
-   });
+   };
+   annotationSaves.add(commit);cleanup.push(()=>annotationSaves.delete(commit));
+   const persist=guard(commit);
    t.addEventListener('input',()=>{dirty=true;clearTimeout(timer);timer=setTimeout(persist,450)});
    t.onchange=persist;cleanup.push(persist);listen(window,'close',persist,true);
   }

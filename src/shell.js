@@ -137,7 +137,8 @@ function layoutChoices(pop){
   if(key==='shelf'||key==='space')line();
   add(name,()=>render(mode===key?'':key),mode===key);
  }
- line();readingChoices(menu);group('自定义右侧按钮',toolbarSettings);
+ line();add('立即保存工作区',saveNow);add('检查文库与 PDF…',integrityReport);
+ readingChoices(menu);group('自定义右侧按钮',toolbarSettings);
 }
 function layoutMenu(anchor){popupMenu(bar.hidden?$('zotero-tb-tabs-menu'):anchor,layoutChoices)}
 function input(p,placeholder,value='',multi=false){
@@ -263,7 +264,7 @@ async function boot(){
  let path=PathUtils.join(rootPath,'workspace.json');
  let first=newBoard('研究画布');
  state={version:1,docs:{},notes:[],boards:[first],board:first.id,spaces:[],width:{},mode:'',ratio:42};
- if(await IOUtils.exists(path)||await IOUtils.exists(path+'.bak')){
+ if(await IOUtils.exists(path)||await IOUtils.exists(path+'.bak')||await IOUtils.exists(path+'.tmp')){
   const saved=await recoverWorkspace(path);
   Object.assign(state,saved);
  }

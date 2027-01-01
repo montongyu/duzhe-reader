@@ -41,7 +41,7 @@ async function readWorkspace(path){
      files.set(file,await IOUtils.readUTF8(full));
     }
     o.image=files.get(file);delete o.missingImage;
-    if(!validImage(o.image))throw Error('笔记图片数据异常');
+    if(!validImage(o.image)){o.missingImage=v;delete o.image;missing=true;continue}
     imageCache.set(o.image,file);continue;
    }
    if(!validImage(o[k]))throw Error('笔记图片数据异常');
@@ -53,10 +53,51 @@ async function readWorkspace(path){
 async function recoverWorkspace(path){
  try{return await readWorkspace(path)}
  catch(error){
-  const previous=await readWorkspace(path+'.bak');
+  let previous;
+  for(const suffix of ['.tmp','.bak']){
+   try{previous=await readWorkspace(path+suffix);break}catch{}
+  }
+  if(!previous)throw error;
   const archive=path+'.unreadable-'+Date.now();
   if(await IOUtils.exists(path))await IOUtils.move(path,archive,{noOverwrite:true});
   toast('已从上一份工作区恢复，并保留异常文件',true);
   return previous;
  }
+}
+
+async function verifyLibrary(){
+ const files=await allPDF(),missing=[],broken=[];
+ for(const file of files){
+  const path=await file.getFilePathAsync().catch(()=>null);
+  if(!path||!await IOUtils.exists(path)){missing.push(fileName(file));continue}
+  try{
+   const header=await IOUtils.read(path,{maxBytes:1024});
+   if(!String.fromCharCode(...header).includes('%PDF-'))broken.push(fileName(file));
+  }catch{broken.push(fileName(file))}
+ }
+ const result=await Z.DB.valueQueryAsync('PRAGMA quick_check');
+ const images=new Set(),objects=[state];
+ while(objects.length){
+  const v=objects.pop();
+  for(const [key,value] of Object.entries(v)){
+   if(key==='missingImage'&&value)images.add(value);
+   if(value&&typeof value==='object')objects.push(value);
+  }
+ }
+ return {count:files.length,missing,broken,images:images.size,result};
+}
+async function integrityReport(){
+ const {count,missing,broken,images,result}=await verifyLibrary();
+ const names=[...missing.map(v=>'缺失 · '+v),...broken.map(v=>'无法识别 · '+v)];
+ const head='数据库快速检查  '+result+'\nPDF  '+count+' 份，缺失 '+missing.length+' 份，文件头异常 '+broken.length+' 份\n缺失笔记图片  '+images+' 张';
+ alert([head,...names.slice(0,12)].join('\n'));
+ if(names.length){
+  const path=await pick('保存检查结果','txt','文库检查.txt');
+  if(path)await IOUtils.writeUTF8(path,[head,...names].join('\r\n'));
+ }
+}
+async function saveNow(){
+ activeBoard?.finishCard();if(editor?.isConnected)editor.saveSync();
+ await Promise.all([...annotationSaves].map(fn=>fn()));
+ await flush();toast('工作区已保存');
 }

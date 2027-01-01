@@ -99,6 +99,10 @@ window.runDuzheChecks=async()=>{
   r.cells[book.columns[1].id]={value:'12.5'};
   const bytes=gridWorkbook(book);await IOUtils.write(PathUtils.join(PathUtils.parent(rootPath),'qa.xlsx'),bytes);
   check(compareValues('2','12')<0&&bytes[0]===80&&bytes[1]===75,'excel');
+  const health=await verifyLibrary();
+  check(health.result==='ok'&&health.count>=2&&!health.missing.length&&!health.broken.length,'libraryHealth');
+  const tempPath=path+'-partial';await storeWorkspace(payload,tempPath+'.tmp');
+  check((await recoverWorkspace(tempPath)).version===1,'partialRecovery');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
