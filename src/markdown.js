@@ -5,12 +5,50 @@ function createMarkdown(a,text){
 function markdownEditor(list,n){
  const t=input(list,'Markdown',n.text,true),out=el('div',list,'dz-scroll dz-mdview');
  t.className='dz-markdown';out.hidden=true;
- let stamp=0;
- t.oninput=()=>{if(Date.now()-stamp>3000)rememberNote(n);stamp=Date.now();n.text=t.value;save()};
- function show(preview){
-  out.hidden=!preview;t.hidden=preview;
-  if(preview)formatted(out,t.value);else t.focus();
+ let stamp=0,timer,live=!!state.liveMarkdown;
+ const palette=row(list,'dz-selection');palette.hidden=true;
+ function paint(){
+  if(!out.isConnected||out.hidden)return;
+  const prev=out.scrollTop;
+  formatted(out,t.value,n.refs);out.scrollTop=prev;
  }
+ cleanup.push(()=>clearTimeout(timer));
+ t.oninput=()=>{
+  palette.hidden=true;if(Date.now()-stamp>3000)rememberNote(n);
+  stamp=Date.now();n.text=t.value;save();
+  if(live){clearTimeout(timer);timer=setTimeout(guard(paint),170)}
+ };
+ function show(preview){
+  palette.hidden=true;out.hidden=!preview&&!live;t.hidden=preview;
+  out.classList.toggle('live',!preview&&live);
+  if(!out.hidden)paint();
+  if(!preview)t.focus();
+ }
+ if(live)show(false);
+ t.onscroll=()=>{
+  if(live&&!t.hidden)out.scrollTop=t.scrollTop/Math.max(1,t.scrollHeight-t.clientHeight)*(out.scrollHeight-out.clientHeight);
+ };
+ function chooseFormat(label,run){
+  const b=button(palette,label,()=>{palette.hidden=true;run()});
+  b.onmousedown=e=>e.preventDefault();
+ }
+ formatTools({add:chooseFormat},t);
+ t.onpointerup=e=>{
+  palette.hidden=t.selectionStart===t.selectionEnd;
+  if(palette.hidden)return;
+  const r=list.getBoundingClientRect();
+  palette.style.left=clamp(e.clientX-r.left-80,2,Math.max(2,r.width-palette.offsetWidth-2))+'px';
+  palette.style.top=Math.max(0,e.clientY-r.top-42)+'px';
+ };
+ t.onblur=()=>{palette.hidden=true};
+ t.onkeydown=e=>{
+  if(e.key==='Escape')palette.hidden=true;
+  if(!e.isComposing&&e.ctrlKey&&!e.shiftKey&&e.key.toLowerCase()==='e'){
+   e.preventDefault();show(true);out.focus();
+  }
+ };
+ out.tabIndex=0;
+ out.onkeydown=e=>{if(e.key==='Escape'||e.ctrlKey&&e.key.toLowerCase()==='e'){e.preventDefault();show(false)}};
  function append(text){
   rememberNote(n);show(false);t.setRangeText(text,t.selectionStart,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));
  }
@@ -20,7 +58,8 @@ function markdownEditor(list,n){
   append('\n> '+(loc.text||'')+'\n['+n.refs.length+'] '+citation(loc.src)+'\n');
  };
  function choices(m){
-  m.add(out.hidden?'预览':'编辑 Markdown',()=>show(out.hidden));
+  m.add(t.hidden?'编辑 Markdown':'预览',()=>{show(!t.hidden);if(t.hidden)out.focus()}).setAttribute('acceltext','Ctrl+E');
+  m.add('分屏实时预览',()=>{state.liveMarkdown=live=!live;show(false);save()},live);
   m.group('目录',sub=>{
    const heads=Array.from(n.text.matchAll(/^(#{1,4}) (.+)$/gm));
    if(!heads.length)sub.add('暂无标题',()=>{}).disabled=true;
@@ -29,7 +68,7 @@ function markdownEditor(list,n){
     t.scrollTop=Math.max(0,(t.scrollHeight-t.clientHeight)*h.index/Math.max(1,n.text.length));
    });
   });
-  m.group('插入格式',sub=>formatTools(sub,t));
+  m.group('插入格式',sub=>formatTools({add:(label,apply)=>sub.add(label,()=>{show(false);apply()})},t));
   m.add('引用当前 PDF',()=>{
    const loc=selection()||{src:source(),text:''};
    t.insertCitation(loc);
@@ -49,7 +88,7 @@ function markdownEditor(list,n){
   m.add('移到笔记回收站',()=>{archiveNote(n);render()});
   m.line();
  }
- out.ondblclick=()=>show(false);
+ out.ondblclick=e=>{if(!e.target.closest('button'))show(false)};
  out.oncontextmenu=e=>popupMenu(out,pop=>choices(menuBuilder(pop)),e);
  return choices;
 }

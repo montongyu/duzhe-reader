@@ -1,10 +1,24 @@
 // No content from notes is parsed as HTML in the privileged window.
-function formatted(target,text){
+function formatted(target,text,refs){
  target.replaceChildren();
  const lines=String(text||'').split('\n');
  for(let i=0;i<lines.length;){
   const isRow=s=>/^\s*\|.*\|\s*$/.test(s||'');
-  if(isRow(lines[i])&&/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(lines[i+1]||'')){
+  const raw=lines[i],cite=raw.match(/^\[(\d+)\]\s+(.+)$/);
+  if(/^\x60{3}/.test(raw)){
+   const code=[];i++;
+   while(i<lines.length&&!/^\x60{3}/.test(lines[i]))code.push(lines[i++]);
+   el('pre',target,'dz-code',code.join('\n'));i++;
+  }else if(cite&&refs?.[Number(cite[1])-1]){
+   const src=refs[Number(cite[1])-1];
+   button(target,raw,()=>jump(src),citation(src),'dz-cite');i++;
+  }else if(/^>\s?/.test(raw)){
+   const q=el('blockquote',target);
+   while(i<lines.length&&/^>/.test(lines[i]))inlineText(el('div',q),lines[i++].replace(/^>\s?/,''));
+  }else if(/^\s*[-*+]\s+/.test(raw)){
+   const ul=el('ul',target);
+   while(i<lines.length&&/^\s*[-*+]\s+/.test(lines[i]))inlineText(el('li',ul),lines[i++].replace(/^\s*[-*+]\s+/,''));
+  }else if(isRow(lines[i])&&/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(lines[i+1]||'')){
    const table=el('table',target,'dz-md'),start=i;
    while(i<lines.length&&isRow(lines[i])){
     if(i!==start+1){

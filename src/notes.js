@@ -312,7 +312,8 @@ async function editNote(p){
   if(editor)editor.saveSync();
   list.replaceChildren();editor=document.createXULElement('note-editor');
   editor.setAttribute('flex','1');list.append(editor);
-  editor.mode='edit';editor.item=note;d.note=note.key;save();
+  editor.mode='edit';editor.item=note;d.note=note.key;
+  editor.classList.toggle('dz-clean-footer',!state.noteDetails&&!note.getTags().length&&!note.relatedItems.length);save();
  };
  const opts=[['','选择文库笔记…'],...notes.map(n=>[n.key,n.getNoteTitle()||'空白笔记'])];
  const note=notes.find(n=>n.key===d.note)||notes.find(n=>parent&&n.parentID===parent.id);
@@ -325,6 +326,9 @@ async function editNote(p){
  editorMenu=({add,line,group})=>{
   const m={add,line,group};if(mdChoices)mdChoices(m);
   markdownMenu(m,a);add('新建阅读笔记…',create);
+  if(editor?.item)add('显示标签与关联',()=>{
+   state.noteDetails=editor.classList.contains('dz-clean-footer');editor.classList.toggle('dz-clean-footer',!state.noteDetails);save();
+  },!editor.classList.contains('dz-clean-footer'));
   if(editor?.item)add('在新窗口打开',()=>ZoteroPane.openNoteWindow(editor.item.id));
   if(notes.length)group('切换笔记',m=>{for(const [key,name] of opts.slice(1))m.add(name,()=>attachNote(byKey(key)),editor?.item?.key===key)});
  };

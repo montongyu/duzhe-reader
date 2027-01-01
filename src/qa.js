@@ -84,6 +84,11 @@ window.runDuzheChecks=async()=>{
   check(md.versions.length===1&&cardBody({note:md.id})==='changed','mdLink');
   mdInput.insertCitation({text:'original quote',src:source()});
   check(md.refs.length===1&&md.text.includes('original quote'),'mdCitation');
+  mdInput.dispatchEvent(new KeyboardEvent('keydown',{key:'e',ctrlKey:true}));
+  const view=box.querySelector('.dz-mdview');
+  check(mdInput.hidden&&view.querySelector('.dz-cite')&&view.querySelector('blockquote'),'mdPreview');
+  view.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+  check(!mdInput.hidden&&mdInput.value===md.text,'mdSource');
   render('space');
   const ws=box.querySelector('.dz-workspace'),get=s=>ws.querySelector(s);
   for(let i=0;i<60&&get('[aria-busy]');i++)await later(50);
