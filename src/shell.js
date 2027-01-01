@@ -93,7 +93,20 @@ function updateToolbar(){
 }
 function setupToolbar(){
  bar=el('div',null,'dz');bar.id='dz-bar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','阅读布局');
- $('zotero-tabs-toolbar').before(bar);
+ // Keep the layout menu outside the hideable, horizontally scrolling buttons.
+ const slot=el('div',null,'dz');slot.id='dz-layout-slot';
+ const layout=button(slot,'布局',layoutMenu,'阅读布局');
+ layout.id='dz-layout-menu';
+ layout.setAttribute('aria-label','阅读布局');
+ layout.setAttribute('aria-haspopup','menu');
+ layout.setAttribute('aria-expanded','false');
+ layout.onkeydown=e=>{
+  if(e.key==='ArrowDown'&&!e.defaultPrevented){e.preventDefault();layout.click()}
+ };
+ layout.oncontextmenu=e=>{
+  e.stopPropagation();popupMenu(layout,pop=>toolbarSettings(menuBuilder(pop)),e);
+ };
+ $('zotero-tabs-toolbar').before(bar,slot);
  const hints={shelf:'文献',margin:'页边笔记',sticky:'便利贴',editor:'阅读笔记',board:'画布',compare:'双文献对读',study:'笔记与画布',space:'工作区'};
  for(const [id,name] of Object.entries(modeLabels)){
   const b=button(bar,name,()=>render(mode===id?'':id),hints[id]);b.dataset.id=id;
@@ -140,7 +153,21 @@ function layoutChoices(pop){
  line();add('立即保存工作区',saveNow);add('检查文库与 PDF…',integrityReport);
  readingChoices(menu);group('自定义右侧按钮',toolbarSettings);
 }
-function layoutMenu(anchor){popupMenu(bar.hidden?$('zotero-tb-tabs-menu'):anchor,layoutChoices)}
+function layoutMenu(){
+ const layout=$('dz-layout-menu');
+ if(layout.getAttribute('aria-expanded')==='true'&&$('dz-popup')){
+  $('dz-popup').hidePopup();return;
+ }
+ popupMenu(layout.getClientRects().length?layout:bar,pop=>{
+  layoutChoices(pop);
+  pop.addEventListener('popupshown',e=>{
+   if(e.target===pop)layout.setAttribute('aria-expanded','true');
+  });
+  pop.addEventListener('popuphidden',e=>{
+   if(e.target===pop)layout.setAttribute('aria-expanded','false');
+  });
+ });
+}
 function input(p,placeholder,value='',multi=false){
  let x=el(multi?'textarea':'input',p);x.value=value;x.placeholder=placeholder;
  x.addEventListener('keydown',e=>{if(e.key!=='Escape')e.stopPropagation()});

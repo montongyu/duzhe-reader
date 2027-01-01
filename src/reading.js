@@ -24,7 +24,7 @@ function trackPage(){
  if(recentPages.length>150)recentPages.shift();cursor=recentPages.length-1;
 }
 const actions={
- menu:['阅读布局','M',()=>layoutMenu(bar)],single:['单栏阅读','0',()=>render('')],
+ menu:['阅读布局','M',layoutMenu],single:['单栏阅读','0',()=>render('')],
  note:['新建笔记','N',()=>{if(current())addNote()}],
  focus:['沉浸阅读','I',()=>immersive(!focusMode)],full:['全屏','F11',()=>{window.fullScreen=!window.fullScreen}],
  back:['上一阅读位置','ArrowLeft',()=>travel(-1)],forward:['下一阅读位置','ArrowRight',()=>travel(1)],

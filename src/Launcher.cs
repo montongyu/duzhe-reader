@@ -5,7 +5,7 @@ using System.Windows.Forms;
 using System.Reflection;
 [assembly:AssemblyTitle("读者")]
 [assembly:AssemblyProduct("读者")]
-[assembly:AssemblyVersion("3.1.0.0")]
+[assembly:AssemblyVersion("3.1.1.0")]
 class Launcher {
  [STAThread]
  static void Main(){

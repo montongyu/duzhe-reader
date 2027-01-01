@@ -10,6 +10,13 @@ window.addEventListener('load',async()=>{
  D=window.Duzhe;if(!D)throw Error('boot error');
  res.offline=Services.io.offline;
  const q=s=>document.querySelector(s);
+ const layoutButton=q('#dz-layout-menu');
+ function layoutVisible(){
+  const r=layoutButton.getBoundingClientRect(),tabs=q('#zotero-tb-tabs-menu').getBoundingClientRect();
+  return r.width>0&&r.height>0&&r.right<=tabs.left+1&&r.bottom<=tabs.bottom+4
+   &&layoutButton.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+ }
+ res.layoutLibrary=layoutVisible();
  const modes=['margin','editor','study','compare','space','board','shelf','sticky'];
  const startup=Zotero_Tabs.selectedID==='zotero-pane';
  if(startup){
@@ -148,11 +155,21 @@ window.addEventListener('load',async()=>{
  await showSettings();await command(boardSwitch);res.redisplay=visible().includes('board');
  await showSettings();await command('#dz-popup [label="全部隐藏"]');
  res.hiddenAll=visible().length===0&&q('#dz-bar').hidden;
+ res.layoutPinned=layoutVisible();
+ layoutButton.click();await delay(550);
+ res.layoutClick=q('#dz-popup')?.state==='open'&&layoutButton.getAttribute('aria-expanded')==='true'
+  &&!!q('#dz-popup [label="自定义右侧按钮"]')&&!!q('#dz-popup [label="单栏阅读"]');
+ await command('#dz-popup [label="全部显示"]');
+ res.layoutRestore=visible().length===8&&layoutButton.getAttribute('aria-expanded')==='false';
+ layoutButton.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,screenX:850,screenY:120}));
+ await delay(450);
+ await command('#dz-popup [label="全部隐藏"]');
  window.dispatchEvent(new KeyboardEvent('keydown',{key:'m',altKey:true,cancelable:true}));
  await delay(650);res.altMenu=q('#dz-popup')?.state;
  await command('#dz-popup [label="全部显示"]');
  res.showAll=visible().length===8&&!q('#dz-bar').hidden;
  await put(res);
+ if(!res.hiddenAll||!res.layoutLibrary||!res.layoutPinned||!res.layoutClick||!res.layoutRestore||res.altMenu!=='open')throw Error('Layout dropdown regression');
  res.secondPages=pdf(r2).pagesCount;
  res.tabs=Zotero_Tabs._tabs.filter(t=>t.type.startsWith('reader')).map(t=>t.title);
  const viewer=pdf(r).pdfViewer,other=pdf(r2).pdfViewer;
