@@ -16,26 +16,24 @@ const noteIcons=[
 function markdownEditor(list,n){
  const {EditorView,EditorState,Compartment,keymap,history,historyKeymap,defaultKeymap,isolateHistory}=dzCM;
  const bar=toolbar(list);bar.classList.add('dz-md-tools');bar.setAttribute('aria-label','Markdown 工具栏');
- const back=button(bar,'MD',()=>{delete docInfo().markdown;render()},'返回富文本','dz-md-back');
- back.setAttribute('aria-label',back.title);back.setAttribute('aria-pressed','true');
+ const toggle=button(bar,'MD',()=>switchStyle(t.hidden||style==='inline'?'source':'inline'),'','dz-md-toggle');
+ toggle.onmousedown=e=>e.preventDefault();
  const middle=row(bar,'dz-md-middle');
  const t=el('div',list,'dz-markdown'),out=el('div',list,'dz-scroll dz-mdview');
  const palette=row(list,'dz-selection');palette.hidden=out.hidden=true;
- let stamp=0,timer,disposed=false,interaction=0;
- for(const name of ['pointerdown','keydown','compositionstart'])t.addEventListener(name,()=>interaction++,true);
- let style=state.markdownStyle||(state.liveMarkdown?'split':'inline');
- const styles=new Compartment(),inline=mdStyle(n);
+ let stamp=0,timer,disposed=false,interaction=0,modeChange=0,focusGuard;
+ for(const name of ['pointerdown','keydown','compositionstart'])t.addEventListener(name,()=>{
+  interaction++;focusGuard=null;
+ },true);
+ let style=state.liveMarkdown?'split':'inline';
+ const styles=new Compartment(),inline=mdStyle(n,guardFocus);
  const mdText=()=>view.state.doc.toString();
  const selectionRange=()=>view.state.selection.main;
  const live=()=>style==='split';
- const toggle=button(null,'',()=>switchStyle(t.hidden||style==='inline'?'source':'inline'));
- toggle.id='dz-md-toggle';
- toggle.onmousedown=e=>e.preventDefault();
- $('dz-layout-menu').before(toggle);
  function reflectMode(){
-  const source=t.hidden||style==='inline';
-  toggle.textContent=source?'源码':'实时';
-  toggle.title=source?'切换到 Markdown 源码':'切换到原位实时预览';
+  const raw=!t.hidden&&style!=='inline';
+  toggle.setAttribute('aria-pressed',String(raw));
+  toggle.title=raw?'切换到实时排版':'查看 Markdown 源码';
   toggle.setAttribute('aria-label',toggle.title);
   t.dataset.style=style;
  }
@@ -53,8 +51,13 @@ function markdownEditor(list,n){
   if(!on)view.requestMeasure();
   if(focus){if(on)out.focus();else view.focus()}
  }
+ // Gecko can report a collapsed selection at document start while refocusing
+ // after a toolbar or widget click. Real pointer, keyboard and IME input cancel it.
+ function guardFocus(){
+  focusGuard={doc:view.state.doc,until:performance.now()+300};
+ }
  function switchStyle(value){
-  const selection=view.state.selection;
+  const {selection,doc}=view.state,change=++modeChange;
   // When reading away from the caret, keep the visible passage in view.
   let passage;
   if(!t.hidden&&view.scrollDOM.clientHeight){
@@ -62,14 +65,16 @@ function markdownEditor(list,n){
    const caret=view.lineBlockAt(selection.main.head);
    if(caret.bottom<top||caret.top>top+height)passage=view.lineBlockAtHeight(top+height/2).from;
   }
+  guardFocus();
   view.contentDOM.blur();
-  style=state.markdownStyle=value;state.liveMarkdown=live();
+  style=value;state.liveMarkdown=live();
   view.dispatch({effects:styles.reconfigure(style==='inline'?inline:[])});
   preview(false,false);
   // Let Gecko settle the new pane geometry before synchronizing its DOM selection.
   const at=interaction;
+  const valid=()=>!disposed&&change===modeChange&&at===interaction&&!t.hidden&&t.isConnected&&view.state.doc===doc;
   const restore=()=>{
-   if(disposed||style!==value||at!==interaction||t.hidden||!t.isConnected)return;
+   if(!valid())return;
    view.focus();
    view.dispatch(passage===undefined?{selection,scrollIntoView:true}:
     {selection,effects:EditorView.scrollIntoView(passage,{y:'center'})});
@@ -120,6 +125,13 @@ function markdownEditor(list,n){
   parent:t,doc:n.text,
   extensions:[
    history(),EditorState.allowMultipleSelections.of(false),EditorView.lineWrapping,
+   EditorState.transactionFilter.of(tr=>{
+    if(tr.startState.doc===focusGuard?.doc&&
+       performance.now()<focusGuard.until&&tr.isUserEvent('select')&&!tr.docChanged&&
+       tr.selection?.main.empty&&tr.selection.main.head===0&&tr.startState.selection.main.to>0)
+     return {selection:tr.startState.selection};
+    return tr;
+   }),
    EditorView.contentAttributes.of({'aria-label':'Markdown 笔记',spellcheck:'false'}),
    EditorView.exceptionSink.of(report),
    styles.of(style==='inline'?inline:[]),
@@ -143,7 +155,7 @@ function markdownEditor(list,n){
  t.mdView=view;
  t.dispose=()=>{
   if(disposed)return;
-  disposed=true;clearTimeout(timer);toggle.remove();view.destroy();
+  disposed=true;clearTimeout(timer);view.destroy();
  };
  cleanup.push(t.dispose);
  if(live())preview(false,false);
@@ -344,9 +356,19 @@ function markdownEditor(list,n){
  out.oncontextmenu=e=>popupMenu(out,pop=>choices(menuBuilder(pop)),e);
  return choices;
 }
+function noteMenuLabels(items,title){
+ const names=items.map(n=>(title(n)||'空白笔记').slice(0,50));
+ const counts=new Map(),seen=new Map();
+ for(const name of names)counts.set(name,(counts.get(name)||0)+1);
+ return names.map(name=>{
+  if(counts.get(name)===1)return name;
+  const index=(seen.get(name)||0)+1;seen.set(name,index);
+  return name+' ('+index+')';
+ });
+}
 function markdownMenu(m,a){
- const start=text=>{createMarkdown(a,text);render()};
- m.add('新建 Markdown 笔记',()=>start('# '+fileName(a)+'\n\n'));
+ const start=text=>{if(current()!==a)return;createMarkdown(a,text);render()};
+ m.add('新建阅读笔记',()=>start('# '+fileName(a)+'\n\n'));
  m.group('从模板新建',sub=>{
   for(const [title,body] of templates())sub.add(title,()=>start('# '+fileName(a)+'\n\n'+body));
  });
@@ -357,9 +379,12 @@ function markdownMenu(m,a){
   start(await IOUtils.readUTF8(path));
  });
  const all=state.notes.filter(n=>n.markdown&&n.src.key===a.key);
- if(all.length)m.group('本篇 Markdown 笔记',sub=>{
-  for(const n of all)sub.add(n.text.slice(0,50)||'空白笔记',()=>{docInfo(a).markdown=n.id;render()},docInfo(a).markdown===n.id);
-  sub.line();sub.add('返回富文本',()=>{delete docInfo(a).markdown;render()});
+ if(all.length)m.group('切换笔记',sub=>{
+  const names=noteMenuLabels(all,spaceNoteTitle);
+  all.forEach((n,i)=>sub.add(names[i],()=>{
+   if(current()!==a||docInfo(a).markdown===n.id)return;
+   docInfo(a).markdown=n.id;render();
+  },docInfo(a).markdown===n.id));
  });
 }
 function templates(){

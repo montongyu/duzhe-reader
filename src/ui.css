@@ -9,7 +9,6 @@
 #dz-bar button:active{background:var(--fill-quarternary)}
 #dz-layout-slot{display:flex;align-items:center;flex:none;padding-inline:1px 4px;background:var(--material-tabbar);-moz-window-dragging:no-drag}
 #dz-layout-slot #dz-layout-menu{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:1px 6px;border:var(--material-border-quarternary);border-radius:4px;background:var(--material-background50)}
-#dz-layout-slot #dz-md-toggle{margin-inline-end:3px;padding-inline:7px;color:var(--ink)}
 #dz-layout-menu::after{content:'';width:8px;height:8px;background:url("chrome://zotero/skin/8/universal/chevron-8.svg") center/contain no-repeat;fill:var(--fill-secondary);-moz-context-properties:fill}
 #dz-layout-slot #dz-layout-menu:hover{background:var(--fill-quinary)}
 #dz-layout-slot #dz-layout-menu:is(:active,[aria-expanded=true]){background:var(--fill-quarternary)}
@@ -124,9 +123,6 @@
 .dz-node:not(:hover,:focus-within,.focused) .dz-icon{display:none!important}
 .dz-side .dz-row{flex-wrap:nowrap}
 .dz-side .dz-row button:first-child{margin-inline-end:auto}
-#dz-box note-editor{min-height:0;flex:1;display:flex;flex-direction:column}
-#dz-box note-editor>box{min-height:0;flex:1}
-#dz-box note-editor iframe{min-height:70px}
 #dz-split.horizontal{height:6px;width:100%;cursor:row-resize}
 .dz-open #tabs-deck,.dz-open #tabs-deck>tab-content,.dz-open #tabs-deck browser.reader{min-width:0!important;min-height:0!important}
 /* In the library, our dock replaces the native item pane. Keep the
@@ -225,7 +221,7 @@
 .dz-md-tools .dz-md-middle{gap:clamp(0px,calc(16cqw - 44px),6px);flex-wrap:nowrap}
 .dz .dz-md-tools button{display:flex;justify-content:center;align-items:center;width:clamp(20px,calc((100cqw - 2px)/9),28px);height:28px!important;padding:0;border-radius:5px;color:var(--fill-secondary)}
 .dz .dz-md-tools button svg{width:20px;height:20px;flex:none}
-.dz .dz-md-tools .dz-md-back{font-size:12px;font-weight:600}
+.dz .dz-md-tools .dz-md-toggle{font-size:12px;font-weight:600}
 .dz-md-find{flex:1;flex-wrap:nowrap;padding-inline:4px}
 .dz-md-find input[aria-invalid=true]{outline:1px solid var(--color-invalid)}
 .dz-token-link{color:var(--blue);text-decoration:underline}
@@ -323,7 +319,6 @@
 .dz-layer button.dz-pin{position:fixed;pointer-events:auto;width:26px;height:26px!important;box-shadow:0 1px 3px #0002;color:#454545;border:1px solid #0002}
 .dz-layer:has(.dz-pin) .dz-float{z-index:552}
 
-#dz-box note-editor.dz-clean-footer #links-container{display:none}
 #dz-box .dz-mdview.live{border-top:var(--material-panedivider);background:var(--material-background)}
 #dz-box .dz-markdown,.dz-mdview{tab-size:4;scrollbar-width:thin}
 .dz-mdview :first-child{margin-top:0}

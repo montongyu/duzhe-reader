@@ -34,7 +34,6 @@ function hookSelection(){
   if(grid)actions.push(['表格','grid','加入表格']);
   const markdown=box?.querySelector('.dz-markdown');
   if(markdown)actions.push(['引用','markdown','插入笔记']);
-  else if(editor?.getCurrentInstance())actions.push(['引用','editor','插入笔记']);
   for(const [name,id,hint] of actions){
    const btn=doc.createElement('button');btn.textContent=name;
    btn.title=hint;
@@ -44,8 +43,7 @@ function hookSelection(){
    btn.addEventListener('click',guard(async()=>{
     if(id==='markdown'){markdown?.insertCitation?.(data);return}
     if(id==='grid'){grid.chooseColumn();return}
-    if(id!=='editor'&&!(id==='board'&&activeBoard)&&T.selectedID!==r.tabID){T.select(r.tabID);await later(520)}
-    if(id==='editor'){editor?.getCurrentInstance()?.insertAnnotations([{...a,attachmentItemID:r.itemID}]);return}
+    if(!(id==='board'&&activeBoard)&&T.selectedID!==r.tabID){T.select(r.tabID);await later(520)}
     if(id==='board'){if(!activeBoard)render('board');const n=insert(data);activeBoard?.center(n)}
     else addNote(data,id);
    }));line.append(btn);
@@ -304,8 +302,6 @@ function noteZoom(list,d){
  const percent=()=>Number.isFinite(d.noteZoom)?clamp(d.noteZoom,60,250):100;
  function apply(){
   const scale=percent();
-  const rich=list.querySelector('note-editor iframe')?.contentDocument?.querySelector('.primary-editor');
-  if(rich)rich.style.fontSize=scale===100?'':'calc(var(--font-size) * '+scale/100+')';
   for(const pane of list.querySelectorAll('.dz-markdown,.dz-mdview')){
    pane.style.setProperty('--dz-note-scale',scale/100);
    pane.mdView?.requestMeasure();
@@ -325,98 +321,99 @@ function noteZoom(list,d){
   e.preventDefault();e.stopPropagation();
   change(step);
  }
- // The rich text editor has its own window. Markdown lives in the host document.
  list.addEventListener('keydown',key,true);
- return {apply,key,menu:m=>{
+ return {apply,menu:m=>{
   for(const [label,step,shortcut] of [['放大',10,'Ctrl++'],['缩小',-10,'Ctrl+-'],['恢复默认',0,'Ctrl+0']])
    m.add(label,()=>change(step)).setAttribute('acceltext',shortcut);
  },percent};
 }
-async function setupNoteToolbar(host,zoom,openMarkdown){
- await host._initPromise;
- if(!host.isConnected||host!==editor)return;
- const frame=host.querySelector('iframe'),doc=frame.contentDocument;
- frame.contentWindow.addEventListener('keydown',zoom.key,true);
- zoom.apply();
- const start=doc.querySelector('.toolbar .start');
- if(!start||start.querySelector('.dz-open-md'))return;
- // Keep all nine buttons on the native toolbar, including in a narrow split.
- const compact=doc.createElement('style');
- compact.textContent='@media(max-width:280px){.toolbar .middle{flex-wrap:nowrap;gap:0}'+
-  '.toolbar .middle>:not(:first-child){margin-inline:0!important}'+
-  '.toolbar .start{width:auto}.toolbar .toolbar-button{width:clamp(20px,calc((100vw - 10px)/9),28px)}}';
- doc.body.append(compact);
- const md=doc.createElement('button');
- md.className='toolbar-button dz-open-md';
- md.type='button';md.textContent='MD';
- md.style.cssText='font-size:12px;font-weight:600;-moz-window-dragging:no-drag';
- md.title='打开本篇 Markdown 笔记';
- md.setAttribute('aria-label',md.title);
- md.addEventListener('mousedown',e=>e.preventDefault());
- md.addEventListener('click',guard(openMarkdown));
- start.append(md);
+// Old library notes remain intact. Import each one at most once per PDF.
+async function legacyMarkdown(note){
+ await Z.Translators.init();
+ const tr=new Z.Translate.Export();
+ tr.setItems([note]);
+ tr.setTranslator('1412e9e2-51e1-42ec-aa35-e036a895534b');
+ tr.setDisplayOptions({includeAppLinks:false});
+ await tr.translate();
+ if(!tr.string?.trim()&&note.getNote().trim())throw Error('无法转换这篇笔记，请查看原始富文本');
+ return tr.string||'';
 }
 async function editNote(p){
  const a=current(),d=docInfo(a),parent=a.parentItem;
- const list=el('div',p,'dz-stack');
- const md=state.notes.find(n=>n.markdown&&n.id===d.markdown&&n.src.key===a.key);
- const zoom=noteZoom(list,d);
- const openMarkdown=()=>{
-  if(!list.isConnected||current()!==a)return;
-  const all=state.notes.filter(n=>n.markdown&&n.src.key===a.key);
-  const last=all.find(n=>n.id===d.lastMarkdown)||all.at(-1);
-  if(last)d.markdown=last.id;
-  else createMarkdown(a,'# '+fileName(a)+'\n\n');
-  render();
- };
- let mdChoices=null;
- const attachNote=note=>{
-  delete d.markdown;mdChoices=null;
-  if(editor)editor.saveSync();
-  list.querySelector('.dz-markdown')?.dispose();
-  list.replaceChildren();editor=document.createXULElement('note-editor');
-  editor.setAttribute('flex','1');list.append(editor);
-  editor.mode='edit';editor.item=note;d.note=note.key;
-  guard(setupNoteToolbar)(editor,zoom,openMarkdown);
-  editor.classList.toggle('dz-clean-footer',!state.noteDetails&&!note.getTags().length&&!note.relatedItems.length);save();
- };
- let opts=[];
- const create=async()=>{
-  let it=new Z.Item('note');it.libraryID=a.libraryID;
-  if(parent)it.parentID=parent.id;
-  it.setNote('<h2>'+Z.Utilities.htmlSpecialChars(label(parent||a))+'</h2><p></p>');
-  await it.saveTx();delete d.markdown;d.note=it.key;save();render();
- };
- editorMenu=({add,line,group})=>{
-  const m={add,line,group};if(mdChoices)mdChoices(m);
-  markdownMenu(m,a);add('新建阅读笔记…',create);
-  if(editor||mdChoices)group('笔记缩放 · '+zoom.percent()+'%',zoom.menu);
-  if(editor?.item)add('显示标签与关联',()=>{
-   state.noteDetails=editor.classList.contains('dz-clean-footer');editor.classList.toggle('dz-clean-footer',!state.noteDetails);save();
-  },!editor.classList.contains('dz-clean-footer'));
-  if(editor?.item)add('在新窗口打开',()=>ZoteroPane.openNoteWindow(editor.item.id));
-  if(opts.length)group('切换笔记',m=>{for(const [key,name] of opts)m.add(name,()=>attachNote(byKey(key)),editor?.item?.key===key)});
- };
- if(md){
-  d.lastMarkdown=md.id;
-  mdChoices=markdownEditor(list,md);
-  zoom.apply();
+ const list=el('div',p,'dz-stack'),zoom=noteZoom(list,d);
+ const active=()=>list.isConnected&&current()===a;
+ const belongs=n=>n.markdown&&n.src.key===a.key;
+ const all=()=>state.notes.filter(belongs);
+ const byOrigin=key=>all().find(n=>n.richKey===key);
+ const archived=new Set(state.noteTrash?.filter(belongs).map(n=>n.richKey));
+ let md=all().find(n=>n.id===d.markdown),choices,notes=[],loading=false;
+ function show(n){
+  md=n;d.markdown=n.id;
+  choices=markdownEditor(list,n);
+  zoom.apply();save();
  }
- // Render the Markdown toolbar before the library-wide rich note lookup.
- const notes=(await Z.Items.getAll(a.libraryID,false,false)).filter(x=>x.isNote()&&!x.deleted);
- if(!list.isConnected)return;
- await Z.Items.loadDataTypes(notes,['itemData','note','tags','relations']);
- if(!list.isConnected)return;
- opts=notes.map(n=>[n.key,n.getNoteTitle()||'空白笔记']);
+ function original(note){ZoteroPane.openNoteWindow(note.id)}
+ async function importNote(note){
+  if(!active()||loading)return;
+  const known=byOrigin(note.key);
+  if(known){d.markdown=known.id;render();return}
+  if(archived.has(note.key))return toast('这篇笔记已移入回收站，可在笔记库恢复');
+  loading=true;
+  try{
+   const text=await legacyMarkdown(note);
+   if(!active()||note.deleted)return;
+   const n=createMarkdown(a,text);
+   n.richKey=note.key;
+   if(md)render();
+   else{list.replaceChildren();show(n)}
+  }catch(e){
+   if(!active())return;
+   if(!md)empty();
+   toast('转换未完成，原笔记已保留。请从笔记菜单查看原始富文本。',true);
+   Z.logError(e);
+  }finally{loading=false}
+ }
+ function create(){
+  if(!active())return;
+  createMarkdown(a,'# '+fileName(a)+'\n\n');render();
+ }
+ function empty(){
+  const add=button(list,'新建阅读笔记',create,'新建阅读笔记','item');add.id='dz-create-note';
+ }
+ editorMenu=m=>{
+  if(choices)choices(m);
+  markdownMenu(m,a);
+  if(md)m.group('笔记缩放 · '+zoom.percent()+'%',zoom.menu);
+  const sourceNote=md?.richKey&&notes.find(note=>note.key===md.richKey);
+  if(sourceNote)m.add('查看原始富文本',()=>original(sourceNote));
+  if(notes.length){
+   const imported=new Set(all().map(n=>n.richKey));
+   const names=noteMenuLabels(notes,n=>n.getNoteTitle());
+   const available=notes.map((note,i)=>[note,names[i]]).filter(([note])=>!imported.has(note.key)&&!archived.has(note.key));
+   if(available.length)m.group('导入旧版笔记',sub=>{
+    for(const [note,name] of available)sub.add(name,()=>importNote(note));
+   });
+   m.group('原始富文本',sub=>{
+    notes.forEach((note,i)=>sub.add(names[i],()=>original(note)));
+   });
+  }
+ };
+ if(md)show(md);
+ // Load legacy choices separately so the current note is immediately editable.
+ const items=(await Z.Items.getAll(a.libraryID,false,false)).filter(x=>x.isNote()&&!x.deleted);
+ if(!active())return;
+ await Z.Items.loadDataTypes(items,['itemData','note']);
+ if(!active())return;
+ notes=items;
  if(md)return;
  const note=notes.find(n=>n.key===d.note)||notes.find(n=>parent&&n.parentID===parent.id);
- if(note)attachNote(note);
- else{
-  list.style.overflow='auto';
-  const add=button(list,'新建阅读笔记',create,'新建阅读笔记','item');add.id='dz-create-note';
-  button(list,'打开 Markdown 笔记',openMarkdown,'打开本篇 Markdown 笔记','item');
-  for(const [key,name] of opts)button(list,name,()=>attachNote(byKey(key)),name,'item');
- }
+ const previous=all().find(n=>n.id===d.lastMarkdown)||all().at(-1);
+ if(!d.markdown&&note&&!archived.has(note.key)){
+  const known=byOrigin(note.key);
+  if(known)show(known);
+  else await importNote(note);
+ }else if(previous)show(previous);
+ else empty();
 }
 
 function copyToPage(n,num){

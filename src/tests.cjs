@@ -41,6 +41,11 @@ assert.ok(paperSearchText(items[0],'Lee','2026').includes('lee 2026'));
 assert.equal(fileName(items[0]),'test');
 assert.equal(items[0].id,0);
 `);
+test(['markdown'],`
+assert.deepEqual(noteMenuLabels(['读者','研究','读者',''],s=>s),['读者 (1)','研究','读者 (2)','空白笔记']);
+const long='例'.repeat(50);
+assert.equal(noteMenuLabels([long+'1',long+'2'],s=>s)[1],long+' (2)');
+`);
 test(['inlineMarkdown'],String.raw`
 const code=String.fromCharCode(96).repeat(3);
 const text=['# 标题','','> 中文','- 一项','| a | b |','| --- | --- |','| 1 | 2 |',code+'js','# 代码中的标题',code,'[12] 来源','## 结果 📚','','未结束',code,'a'].join('\n');

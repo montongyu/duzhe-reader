@@ -2,7 +2,7 @@ const H='http://www.w3.org/1999/xhtml',Z=Zotero,T=Zotero_Tabs,$=id=>document.get
 const clamp=(n,a,b)=>Math.max(a,Math.min(n,b)), uid=()=>Services.uuid.generateUUID().toString().slice(1,-1);
 const later=ms=>new Promise(ok=>setTimeout(ok,ms));
 const modeLabels={shelf:'文献',margin:'页边',sticky:'贴纸',editor:'笔记',board:'画布',compare:'对读',study:'研读',space:'工作区'};
-let state,box,bar,deck,split,rootPath,mode='',generation=0,cleanup=[],lastTab,toastTimer,saveTimer,pending=Promise.resolve(),loaded=false,activeBoard,editor;
+let state,box,bar,deck,split,rootPath,mode='',generation=0,cleanup=[],lastTab,toastTimer,saveTimer,pending=Promise.resolve(),loaded=false,activeBoard;
 function el(tag,parent,cls='',text){
  const x=document.createElementNS(H,tag);
  if(cls)x.className=cls;
@@ -297,9 +297,8 @@ function resize(){
 function render(m=mode){
  if(m!==mode||!current())expandedPanel=false;
  generation++;
- if(editor?.isConnected)editor.saveSync();
  activeBoard?.finishCard();
- editor=null;editorMenu=null;activeBoard=null;cleanup.splice(0).forEach(f=>{try{f()}catch(e){Z.logError(e)}});
+ editorMenu=null;activeBoard=null;cleanup.splice(0).forEach(f=>{try{f()}catch(e){Z.logError(e)}});
  if(m==='space'&&mode!=='space'&&generation>1)state.previous=mode;mode=m;state.mode=m;box.replaceChildren();
  box.dataset.mode=m;
  box.style.order=isLeft()?'-2':'';
@@ -382,10 +381,10 @@ async function boot(){
   if(action==='select')queueMicrotask(refresh);
  }},['tab'],'duzhe-layout');
  const tick=setInterval(refresh,450);
- window.addEventListener('close',()=>{activeBoard?.finishCard();if(editor?.isConnected)editor.saveSync();flush()},true);
+ window.addEventListener('close',()=>{activeBoard?.finishCard();flush()},true);
  window.addEventListener('unload',()=>{clearInterval(tick);Z.Notifier.unregisterObserver(tabWatch);if(saveTimer)flush()},{once:true});
 
- window.Duzhe={render,state,flush,addNote,board,insert,jump,save,mode:()=>mode,view:()=>activeBoard,saveSpace,restore,editor:()=>editor,compareTarget:()=>secondary,writeExport,makeTree,grab,selection,undo,dropCard,entries,isPDF,noteIndex};
+ window.Duzhe={render,state,flush,addNote,board,insert,jump,save,mode:()=>mode,view:()=>activeBoard,saveSpace,restore,editor:()=>box.querySelector('.dz-markdown')?.mdView,compareTarget:()=>secondary,writeExport,makeTree,grab,selection,undo,dropCard,entries,isPDF,noteIndex};
 
  render(Object.hasOwn(modeLabels,state.mode)?state.mode:'');
 }

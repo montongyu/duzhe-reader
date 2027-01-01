@@ -144,7 +144,7 @@ function widthDrag(){
 function saveSpace(name){
  if(!name?.trim())return;
  const prev=state.previous;
- let entry={name:name.trim(),id:uid(),src:source(),layout:mode==='space'?prev:mode,board:board().id,ratio:state.ratio,width:{...state.width},vertical:state.vertical,compareKey:docInfo().compareKey,note:docInfo().note,
+ let entry={name:name.trim(),id:uid(),src:source(),layout:mode==='space'?prev:mode,board:board().id,ratio:state.ratio,width:{...state.width},vertical:state.vertical,compareKey:docInfo().compareKey,note:docInfo().note,markdown:docInfo().markdown||null,
   tabs:Z.Reader._readers.filter(r=>r.tabID&&r._item&&isPDF(r._item)).map(r=>({key:r._item.key,page:Math.max(0,(pdf(r)?.page||1)-1),zoom:pdf(r)?.pdfViewer?.currentScaleValue})),
   docks:{...state.docks},flip:state.flip,across:state.across,companion:state.companion,flipPair:state.flipPair,pairRatio:state.pairRatio,
   viewport:{x:board().x,y:board().y,zoom:board().zoom},full:state.full,compareHeight:state.compareHeight,link:state.link,linkZoom:state.linkZoom};
@@ -161,6 +161,7 @@ async function restore(entry){
  if(entry.src.key&&isPDF(byKey(entry.src.key))){
   await jump(entry.src);
   const d=docInfo(byKey(entry.src.key));d.compareKey=entry.compareKey||entry.other;d.note=entry.note;
+  if('markdown' in entry)d.markdown=entry.markdown;
  }else T.select('zotero-pane');
  Object.assign(state,{docks:{...entry.docks},flip:entry.flip,across:entry.across,companion:entry.companion,flipPair:entry.flipPair,pairRatio:entry.pairRatio,board:entry.board,width:{...entry.width},ratio:entry.ratio,vertical:entry.vertical,full:entry.full,compareHeight:entry.compareHeight,link:entry.link,linkZoom:entry.linkZoom});
  if(board().id===entry.board)Object.assign(board(),entry.viewport);else{state.board=board().id;missing++}

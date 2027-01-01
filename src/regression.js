@@ -116,7 +116,7 @@ window.addEventListener('load',async()=>{
    const v=pdf(reader)?.pdfViewer;
    return [v?.container.scrollTop,v?.getPageView(0)?.div.getBoundingClientRect().top];
   });
-  res[m]={deck:rect(q('#tabs-deck')),box:rect(q('#dz-box')),page:pdf(active)?.pagesCount,note:rect(q('.dz-side,.dz-float textarea')),board:rect(q('.dz-stage')),editor:rect(q('#dz-box note-editor iframe')),second:rect(r2?._iframe),pages2:pdf(r2)?.pagesCount};
+  res[m]={deck:rect(q('#tabs-deck')),box:rect(q('#dz-box')),page:pdf(active)?.pagesCount,note:rect(q('.dz-side,.dz-float textarea')),board:rect(q('.dz-stage')),editor:rect(q('#dz-box .dz-markdown')),second:rect(r2?._iframe),pages2:pdf(r2)?.pagesCount};
   await put(res);
  }
  for(let m of ['margin','sticky','editor','study','board','shelf','space','compare'])await run(m);

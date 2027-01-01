@@ -118,7 +118,7 @@ def patch(k,s):
   once('class="titlebar-icon"', 'class="titlebar-icon" style="background-size:contain;background-repeat:no-repeat;"')
   for id in ['zotero-tb-sync','checkForUpdates','zotero-tb-lookup']:
    once('id="'+id+'"','id="'+id+'" style="display:none !important"')
-  once('ZoteroPane.openAboutDialog();',"alert('读者 4.1.3 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
+  once('ZoteroPane.openAboutDialog();',"alert('读者 4.1.4 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
  elif k.endswith('/preferences_advanced.xhtml'):
   once('<groupbox aria-label="&zotero.preferences.dataDir;">','<groupbox hidden="true" aria-label="&zotero.preferences.dataDir;">')
  elif k.endswith(('/zotero/zotero.svg','/zotero/z.svg')):
@@ -133,7 +133,7 @@ with zipfile.ZipFile(base/'app/omni.ja') as z,zipfile.ZipFile(dest/'app/omni.ja'
    anchor=b'      if (this.#needsRestrictedScaling && this.enableDetailCanvas) {'
    assert d.count(anchor)==1, 'PDF.js scale hook changed'
    d=d.replace(anchor,b'''      if (!this.#needsRestrictedScaling && outputScale.sx < 2 &&
-          document.documentElement.dataset.dzHd !== "off" && width * height <= 2500000) {
+          document.documentElement.dataset.dzHd === "on" && width * height <= 2500000) {
         const hd = new OutputScale();
         hd.sx = hd.sy = 2;
         if (!hd.limitCanvas(width, height, this.maxCanvasPixels, this.maxCanvasDim, this.capCanvasAreaFactor)) {

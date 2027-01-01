@@ -2,8 +2,8 @@ let focusMode=false,lastActivity=Date.now(),recentPages=[],cursor=-1,travelling=
 const tones={normal:['原色',''],warm:['暖纸','sepia(.21) brightness(.96)'],green:['浅绿','sepia(.19) hue-rotate(73deg) brightness(.94)'],night:['夜间','invert(.91) hue-rotate(180deg)']};
 function paintPaper(r=reader()){
  const viewer=pdf(r)?.pdfViewer,v=viewer?.viewer;if(!v)return;
- const root=v.ownerDocument.documentElement,hd=state.hdPDF===false?'off':'on';
- if((root.dataset.dzHd||'on')!==hd){
+ const root=v.ownerDocument.documentElement,hd=state.hdPDF===true?'on':'off';
+ if((root.dataset.dzHd||'off')!==hd){
   root.dataset.dzHd=hd;
   viewer.refresh();
  }
@@ -60,9 +60,9 @@ function readingChoices(m){
    const [label,,action]=actions[k];sub.add(label,action,k==='focus'?focusMode:k==='full'?window.fullScreen:undefined).setAttribute('acceltext',keys(k));
   }
   sub.add('高清 PDF 渲染',()=>{
-   state.hdPDF=state.hdPDF===false;
+   state.hdPDF=state.hdPDF!==true;
    paintPaper();paintPaper(secondary);save();
-  },state.hdPDF!==false);
+  },state.hdPDF===true);
   sub.group('界面外观',t=>{
    for(const [value,label] of [['auto','跟随系统'],['light','浅色'],['dark','深色']])
     t.add(label,()=>{applyTheme(value);save()},state.theme===value);

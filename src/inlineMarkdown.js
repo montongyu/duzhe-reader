@@ -51,7 +51,7 @@ function* mdTokens(text){
   yield {token,index:m.index,style,len,tail:len};
  }
 }
-function mdStyle(n){
+function mdStyle(n,guardFocus){
  const {EditorView,StateField,StateEffect,Decoration,WidgetType}=dzCM;
  const focus=StateEffect.define(),composition=StateEffect.define();
  function signal(view,effect){
@@ -86,6 +86,7 @@ function mdStyle(n){
      for(let i=0;i<=col;i++)offset=this.text.indexOf('|',offset)+1;
     }else if(this.kind==='equation')offset=this.text.indexOf('$$')+2;
     else if(this.kind==='code')offset=Math.max(0,this.text.indexOf('\n')+1);
+    guardFocus();
     view.focus();
     view.dispatch({selection:{anchor:this.from+offset},scrollIntoView:true});
    };
@@ -114,7 +115,7 @@ function mdStyle(n){
    }
    if(prefix){
     spans.push(line(kind).range(from));
-    if(inside(from,from+prefix.length-1))spans.push(mark('syntax').range(from,from+prefix.length));
+    if(inside(from,from+prefix.length-1)&&!(kind.startsWith('h')&&a===from&&z===from))spans.push(mark('syntax').range(from,from+prefix.length));
     else if(kind==='task'){
      spans.push(Decoration.replace({widget:new Rendered('task',prefix,from)}).range(from,from+prefix.length));
      if(/\[x\]/i.test(prefix)&&to>from+prefix.length)spans.push(mark('done').range(from+prefix.length,to));
