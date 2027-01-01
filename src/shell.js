@@ -45,10 +45,22 @@ function popupMenu(anchor,fill,event){
  if(event){event.preventDefault();pop.openPopupAtScreen(event.screenX,event.screenY,true)}
  else pop.openPopup(anchor,'after_end',0,0,false,false);
 }
-function toolbarSettings({add,line}){
+const glyphs={shelf:'library',margin:'attachment-annotations',sticky:'annotate-note',editor:'note',board:'group',compare:'input-dual',study:'book',space:'folder-open'};
+function toolbarPrefs(){
+ const key=T.selectedID==='zotero-pane'?'library':'reading';
+ state.toolbars??={};
+ return state.toolbars[key]??={hidden:[...(state.hiddenButtons||[])],order:Object.keys(modeLabels),style:'text'};
+}
+function toolbarSettings({add,line,group}){
+ const prefs=toolbarPrefs();
+ group(T.selectedID==='zotero-pane'?'文库页外观':'阅读页外观',m=>{
+  for(const [v,title] of [['text','文字'],['icon','图标'],['both','图标和文字']])m.add(title,()=>{prefs.style=v;updateToolbar();save()},prefs.style===v);
+  m.add('恢复默认顺序',()=>{prefs.order=Object.keys(modeLabels);updateToolbar();save()});
+ });
+ line();
  const items=[];
  function update(keys){
-  state.hiddenButtons=keys;
+  prefs.hidden=keys;
   for(const [id,node] of items){
    if(keys.includes(id))node.removeAttribute('checked');else node.setAttribute('checked','true');
   }
@@ -56,28 +68,45 @@ function toolbarSettings({add,line}){
  }
  for(const [id,name] of Object.entries(modeLabels)){
   const entry=add(name,()=>{
-   const hidden=state.hiddenButtons||[];
+   const hidden=prefs.hidden;
    update(hidden.includes(id)?hidden.filter(x=>x!==id):[...hidden,id]);
-  },!state.hiddenButtons?.includes(id));
+  },!prefs.hidden.includes(id));
   entry.setAttribute('closemenu','none');entry.setAttribute('autocheck','false');
   entry.setAttribute('data-switch',id);items.push([id,entry]);
  }
  line();add('全部显示',()=>update([]));add('全部隐藏',()=>update(Object.keys(modeLabels)));
 }
 function updateToolbar(){
- for(const b of bar.children){
+ const prefs=toolbarPrefs();
+ const order=[...new Set([...prefs.order,...Object.keys(modeLabels)])].filter(id=>Object.hasOwn(modeLabels,id));
+ const nodes=Array.from(bar.children).sort((a,b)=>order.indexOf(a.dataset.id)-order.indexOf(b.dataset.id));
+ for(let i=0;i<nodes.length;i++)if(bar.children[i]!==nodes[i])bar.insertBefore(nodes[i],bar.children[i]);
+ for(const b of nodes){
   const id=b.dataset.id,active=mode===id,extra=b.classList.contains('dz-more');
-  b.hidden=!!state.hiddenButtons?.includes(id)||(extra&&!active);
-  if(!extra)b.setAttribute('aria-pressed',String(active));
+  b.hidden=!!prefs.hidden.includes(id)||(extra&&!active);
+  if(!extra){
+   b.setAttribute('aria-pressed',String(active));
+   b.textContent=prefs.style==='icon'?'':modeLabels[id];b.classList.toggle('has-icon',prefs.style!=='text');
+  }
  }
  bar.hidden=!bar.querySelector('button:not([hidden])');
 }
 function setupToolbar(){
  bar=el('div',null,'dz');bar.id='dz-bar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','阅读布局');
  $('zotero-tabs-toolbar').before(bar);
- const hints={shelf:'文献与附件',margin:'页边笔记',sticky:'便利贴',editor:'阅读笔记',board:'画布',compare:'双文献对读',study:'笔记与画布',space:'工作区'};
+ const hints={shelf:'文献',margin:'页边笔记',sticky:'便利贴',editor:'阅读笔记',board:'画布',compare:'双文献对读',study:'笔记与画布',space:'工作区'};
  for(const [id,name] of Object.entries(modeLabels)){
   const b=button(bar,name,()=>render(mode===id?'':id),hints[id]);b.dataset.id=id;
+  b.setAttribute('aria-label',hints[id]);b.draggable=true;
+  b.style.setProperty('--glyph','url("chrome://zotero/skin/16/universal/'+glyphs[id]+'.svg")');
+  b.ondragstart=e=>e.dataTransfer.setData('application/x-duzhe-toolbar',id);
+  b.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-duzhe-toolbar'))e.preventDefault()};
+  b.ondrop=e=>{
+   const from=e.dataTransfer.getData('application/x-duzhe-toolbar'),prefs=toolbarPrefs();
+   if(!prefs.order.includes(from)||from===id)return;
+   e.preventDefault();const target=prefs.order.indexOf(id);
+   prefs.order.splice(prefs.order.indexOf(from),1);prefs.order.splice(target,0,from);updateToolbar();save();
+  };
   if(['board','editor','study','compare','sticky','margin'].includes(id)){
    const more=button(bar,'',()=>popupMenu(more,pop=>{
     const menu=menuBuilder(pop);
@@ -103,7 +132,7 @@ function layoutChoices(pop){
  if(editorMenu){group('阅读笔记',editorMenu);line()}
  if(current())add(mode==='sticky'?'新建便利贴':'新建页边笔记',()=>addNote()).setAttribute('acceltext','Alt+N');
  add('单栏阅读',()=>render(''),!mode).setAttribute('acceltext','Alt+0');
- for(const [key,name] of Object.entries({shelf:'文献与附件',margin:'页边笔记',sticky:'便利贴',editor:'阅读笔记',board:'画布',compare:'双文献对读',study:'笔记与画布',space:'工作区'})){
+ for(const [key,name] of Object.entries({shelf:'文献',margin:'页边笔记',sticky:'便利贴',editor:'阅读笔记',board:'画布',compare:'双文献对读',study:'笔记与画布',space:'工作区'})){
   if(key==='shelf'||key==='space')line();
   add(name,()=>render(mode===key?'':key),mode===key);
  }
@@ -230,7 +259,7 @@ async function boot(){
  deck=T.deck;rootPath=Z.DataDirectory.dir;
  let path=PathUtils.join(rootPath,'workspace.json');
  let first=newBoard('研究画布');
- state={version:1,docs:{},notes:[],boards:[first],board:first.id,spaces:[],width:{},mode:'',preference:'dual',ratio:42};
+ state={version:1,docs:{},notes:[],boards:[first],board:first.id,spaces:[],width:{},mode:'',ratio:42};
  if(await IOUtils.exists(path)||await IOUtils.exists(path+'.bak')){
   const saved=await recoverWorkspace(path);
   Object.assign(state,saved);
@@ -259,21 +288,17 @@ async function boot(){
   if(e.key.toLowerCase()==='n'&&current()){e.preventDefault();addNote()}
  },true);
  lastTab=T.selectedID;
- let prevItem=current()?.key,prevSelection='',prevPage=-1;
+ let prevItem=current()?.key,prevPage=-1;
  const refresh=guard(()=>{
   const key=current()?.key;
   if(lastTab!==T.selectedID||key!==prevItem){
    lastTab=T.selectedID;prevItem=key;prevPage=-1;
-   if(key){let a=current();docInfo(a).last=Date.now();if(a.parentItem)docInfo(a.parentItem).lastKey=key;save()}
+   if(key){let a=current();docInfo(a).last=Date.now();save()}
    if(mode==='space'&&box.firstChild?.dataset.grid)openGrid();
-   else if(mode&&!(mode==='board'&&state.full))render();
+   else if(mode&&!(mode==='board'&&state.full))render();else updateToolbar();
   }
   if(key&&pdf()?.pagesCount&&page()!==prevPage){
    prevPage=page();Object.assign(docInfo(),{page:prevPage,total:pdf().pagesCount});save();
-  }
-  if(mode==='shelf'&&!key){
-   let selection=ZoteroPane.getSelectedItems(true).join();
-   if(selection!==prevSelection){prevSelection=selection;render()}
   }
  });
  // Tab changes must remove overlays before the next paint. The timer
@@ -285,8 +310,8 @@ async function boot(){
  window.addEventListener('close',()=>{activeBoard?.finishCard();if(editor?.isConnected)editor.saveSync();flush()},true);
  window.addEventListener('unload',()=>{clearInterval(tick);Z.Notifier.unregisterObserver(tabWatch);if(saveTimer)flush()},{once:true});
 
- window.Duzhe={rank,render,state,flush,addNote,board,insert,jump,save,mode:()=>mode,view:()=>activeBoard,markRole,saveSpace,restore,editor:()=>editor,compareTarget:()=>secondary,attach,writeExport,makeTree,grab,selection,undo,dropCard,entries,category,isPDF,noteIndex};
- refreshTitles();
+ window.Duzhe={render,state,flush,addNote,board,insert,jump,save,mode:()=>mode,view:()=>activeBoard,saveSpace,restore,editor:()=>editor,compareTarget:()=>secondary,writeExport,makeTree,grab,selection,undo,dropCard,entries,isPDF,noteIndex};
+
  render(Object.hasOwn(modeLabels,state.mode)?state.mode:'');
 }
 

@@ -31,10 +31,10 @@ assert.ok(csv.includes("'=SUM(1)")&&csv.includes('""y""')&&csv.includes('page 5'
 `);
 
 test(['library'],`
-const state={docs:{},preference:'dual'},loaded=true,label=a=>a.title;
+const label=a=>a.title;
 const items=Array.from({length:20000},(_,id)=>({id,key:'p'+id,attachmentFilename:id%2?'dual language.pdf':'paper.pdf',title:'test',attachmentContentType:'application/pdf',isAttachment:()=>true}));
-const result=rank({key:'parent'},items);
-assert.ok(result[0].id%2===1&&result[9999].id%2===1&&result[10000].id%2===0);
+assert.equal(items.filter(a=>paperMatch(a,'dual language')).length,10000);
+assert.equal(fileName(items[0]),'test');
 assert.equal(items[0].id,0);
 `);
 console.log('Local tests OK including 5000 nodes and 20000 mock attachment records');

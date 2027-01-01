@@ -26,12 +26,21 @@ window.addEventListener('load',async()=>{
  const id=Number(await IOUtils.readUTF8(keyfile));
  let a=await Zotero.Items.getAsync(id);
  await Zotero.Reader.open(a.id);await delay(1800);
- let second=a.parentItem?.getAttachments().map(i=>Zotero.Items.get(i)).find(v=>v.id!==id&&D.isPDF(v));
- if(!second)second=await D.attach(a,root+'\\dual.pdf');
- let pref=await a.parentItem.getBestAttachment();
- res.ranked=pref.key===second.key;
+ const secondFile=root+'\\second.txt';
+ let second=await IOUtils.exists(secondFile)?await Zotero.Items.getAsync(Number(await IOUtils.readUTF8(secondFile))):null;
+ if(!second){
+  second=await Zotero.Attachments.importFromFile({libraryID:Zotero.Libraries.userLibraryID,file:root+'\\dual.pdf',title:'Boundary preservation',moveFile:false});
+  await IOUtils.writeUTF8(secondFile,String(second.id));
+ }
  res.keys=[a.key,second.key];res.reopened=D.state.notes.length;
- res.paired=D.state.docs[a.key]?.other===second.key&&D.state.docs[second.key]?.other===a.key;
+ D.state.docs[a.key]??={};delete D.state.docs[a.key].compareKey;
+ D.render('shelf');await delay(450);
+ res.cleanShelf=!q('#dz-box').textContent.includes('PDF 附件')&&!!q('#dz-box input');
+ D.render('compare');await delay(450);
+ const target=q('#dz-box [data-key="'+second.key+'"]');if(!target)throw Error('missing second PDF');
+ target.click();await delay(1600);
+ res.manualPair=D.state.docs[a.key].compareKey===second.key;
+ D.render('');
  const pdf=r=>r?._iframeWindow?.wrappedJSObject.document.querySelector('iframe').contentWindow.PDFViewerApplication;
  const r=Zotero.Reader.getByTabID(Zotero_Tabs.selectedID);
  function bounds(sel){return rect(q(sel))}
@@ -124,7 +133,7 @@ window.addEventListener('load',async()=>{
  const visible=()=>Array.from(document.querySelectorAll('#dz-bar button:not(.dz-more):not([hidden])'),v=>v.dataset.id);
  res.visibleStart=visible();res.viewMenu=!!q('#menu_viewPopup #dz-view');
  await showSettings();
- res.hiddenOnRestart=D.state.hiddenButtons?.includes('board')&&!visible().includes('board');
+ res.hiddenOnRestart=D.state.toolbars.reading.hidden?.includes('board')&&!visible().includes('board');
  const command=async sel=>{
   if(!q(sel))throw Error('Missing menu item '+sel);
   q(sel).doCommand();await delay(350);q('#dz-popup')?.hidePopup();await delay(260);
@@ -135,7 +144,7 @@ window.addEventListener('load',async()=>{
  res.hideBoard=!visible().includes('board')&&D.mode()==='compare';
  await D.flush();
  const saved=JSON.parse(await IOUtils.readUTF8(root+'\\Library\\workspace.json'));
- res.persist=saved.hiddenButtons.includes('board');
+ res.persist=saved.toolbars.reading.hidden.includes('board');
  await showSettings();await command(boardSwitch);res.redisplay=visible().includes('board');
  await showSettings();await command('#dz-popup [label="全部隐藏"]');
  res.hiddenAll=visible().length===0&&q('#dz-bar').hidden;

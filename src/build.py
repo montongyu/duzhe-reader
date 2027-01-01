@@ -110,22 +110,14 @@ def patch(k,s):
   if test:s+=Path('src/qa.js').read_text('utf8')+'\n'
   s+='boot().catch(report);\n})();\n'
   if test:s+='\n'+Path('src/regression.js').read_text('utf8')
- elif k.endswith('/xpcom/data/item.js'):
-  once('var attachments = await this.getBestAttachments();',"""var attachments = await this.getBestAttachments();
-  const dz = Zotero.getMainWindow()?.Duzhe;
-  if (dz) attachments = dz.rank(this,attachments);""")
  elif k.endswith('/tabs.js') and 'Zotero.appName' in s:
-  once('return item ? item.getTabTitle() : "";', """if (item && window.Duzhe?.isPDF(item) && item.parentItem) {
-          return '['+window.Duzhe.category(item)+'] '+item.parentItem.getDisplayTitle();
-        }
-        return item ? item.getTabTitle() : "";""")
   s=s.replace('+ Zotero.appName;',"+ '读者';")
   once('this.unload = function (id) {','this.unload = function (id) { if(window.Duzhe?.compareTarget()?.tabID===id)return;')
  elif k.endswith('/zoteroPane.xhtml'):
   once('class="titlebar-icon"', 'class="titlebar-icon" style="background-size:contain;background-repeat:no-repeat;"')
   for id in ['zotero-tb-sync','checkForUpdates','zotero-tb-lookup']:
    once('id="'+id+'"','id="'+id+'" style="display:none !important"')
-  once('ZoteroPane.openAboutDialog();',"alert('读者 2.0.1 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
+  once('ZoteroPane.openAboutDialog();',"alert('读者 2.1.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
  elif k.endswith('/preferences_advanced.xhtml'):
   once('<groupbox aria-label="&zotero.preferences.dataDir;">','<groupbox hidden="true" aria-label="&zotero.preferences.dataDir;">')
  elif k.endswith(('/zotero/zotero.svg','/zotero/z.svg')):
@@ -136,7 +128,7 @@ with zipfile.ZipFile(base/'app/omni.ja') as z,zipfile.ZipFile(dest/'app/omni.ja'
   d=z.read(k)
   if k=='resource/reader/reader.css':
    d+=b'\n@media(max-width:910px){.toolbar .start,.toolbar .end,.toolbar .center{gap:1px!important;flex:none!important}.toolbar #numPages{margin-inline-end:27px!important}.toolbar{overflow-x:auto;scrollbar-width:thin}.toolbar #pageNumber{width:35px}.toolbar .divider{margin:0}} @media(max-width:730px){.toolbar .toolbar-button{width:25px!important;padding:2px!important}.toolbar{padding-inline:2px}}'
-  if k in ('resource/config.mjs','defaults/preferences/zotero.js','chrome/content/zotero/xpcom/data/item.js','chrome/content/zotero/collectionTree.js') or '/branding/brand.' in k or k.startswith(('chrome/content/zotero/','chrome/skin/default/zotero/')) and k.endswith(('/xpcom/zotero.js','/xpcom/standalone.js','/xpcom/schema.js','/xpcom/dataDirectory.js','/xpcom/preferencePanes.js','/collectionViewItemTree.js','/zoteroPane.js','/tabs.js','/zoteroPane.xhtml','/preferences_advanced.xhtml','/zotero.svg','/z.svg')):
+  if k in ('resource/config.mjs','defaults/preferences/zotero.js','chrome/content/zotero/collectionTree.js') or '/branding/brand.' in k or k.startswith(('chrome/content/zotero/','chrome/skin/default/zotero/')) and k.endswith(('/xpcom/zotero.js','/xpcom/standalone.js','/xpcom/schema.js','/xpcom/dataDirectory.js','/xpcom/preferencePanes.js','/collectionViewItemTree.js','/zoteroPane.js','/tabs.js','/zoteroPane.xhtml','/preferences_advanced.xhtml','/zotero.svg','/z.svg')):
    d=patch(k,d.decode('utf8')).encode()
   w.writestr(k,d)
 print('Built',out)

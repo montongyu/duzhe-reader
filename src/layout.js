@@ -8,7 +8,7 @@ async function openSecondary(right){
   const t=T._tabs.find(t=>t.type==='reader-unloaded'&&t.data?.itemID===right.id);
   if(t)t.type='reader-loading';
   try{
-   const opened=await Z.Reader.open(right.id,null,{openInBackground:true,allowDuplicate:true,tabID:t?.id,title:'['+category(right)+'] '+label(right.parentItem||right)});
+   const opened=await Z.Reader.open(right.id,null,{openInBackground:true,allowDuplicate:true,tabID:t?.id,title:fileName(right)});
    if(t)T.markAsLoaded(t.id);
    return opened;
   }catch(e){if(t)t.type='reader-unloaded';throw e}
@@ -41,9 +41,9 @@ function fitPair(align=false){
 function compareChoices({add,line,group}){
  const a=current(),d=docInfo(a),right=secondary?._item;
  if(!a||!right||mode!=='compare')return;
- add('更换第二篇文献…',()=>{delete d.other;render()});
+ add('更换第二篇文献…',()=>{delete d.compareKey;render()});
  add('交换位置',async()=>{
-  const dest=docInfo(right);dest.other=a.key;
+  const dest=docInfo(right);dest.compareKey=a.key;
   if(d.anchors?.[right.key])(dest.anchors??={})[a.key]=d.anchors[right.key].map(([x,y])=>[y,x]);
   else if(dest.anchors)delete dest.anchors[a.key];
   await openPDF(right);
@@ -58,10 +58,10 @@ function compareChoices({add,line,group}){
  add('同步缩放',()=>{state.linkZoom=!state.linkZoom;save()},!!state.linkZoom);
 }
 async function compare(p){
- const a=current(),d=docInfo(a),right=byKey(d.other);
+ const a=current(),d=docInfo(a),right=byKey(d.compareKey);
  let well;
  if(!isPDF(right)||right.parentItem?.deleted||right.key===a.key){
-  return paperList(p,v=>{d.other=v.key;render()},a.key);
+  return paperList(p,v=>{d.compareKey=v.key;render()},a.key);
  }
  well=pairedPane(p);
  const r=await openSecondary(right);
@@ -119,7 +119,7 @@ async function compare(p){
   cleanup.push(()=>clearTimeout(timeout));
  }
  const timer=setInterval(()=>{
-  if(!pane.isConnected){delete d.other;render();return}
+  if(!pane.isConnected){delete d.compareKey;render();return}
   if(a1!==reader())return;
   if(!state.link&&!state.linkZoom){prior=null;return}
   try{
@@ -143,7 +143,7 @@ function widthDrag(){
 function saveSpace(name){
  if(!name?.trim())return;
  const prev=state.previous;
- let entry={name:name.trim(),id:uid(),src:source(),layout:mode==='space'?prev:mode,board:board().id,ratio:state.ratio,width:{...state.width},vertical:state.vertical,other:docInfo().other,note:docInfo().note,
+ let entry={name:name.trim(),id:uid(),src:source(),layout:mode==='space'?prev:mode,board:board().id,ratio:state.ratio,width:{...state.width},vertical:state.vertical,compareKey:docInfo().compareKey,note:docInfo().note,
   tabs:Z.Reader._readers.filter(r=>r.tabID&&r._item&&isPDF(r._item)).map(r=>({key:r._item.key,page:Math.max(0,(pdf(r)?.page||1)-1),zoom:pdf(r)?.pdfViewer?.currentScaleValue})),
   docks:{...state.docks},flip:state.flip,across:state.across,companion:state.companion,flipPair:state.flipPair,pairRatio:state.pairRatio,
   viewport:{x:board().x,y:board().y,zoom:board().zoom},full:state.full,compareHeight:state.compareHeight,link:state.link,linkZoom:state.linkZoom};
@@ -159,7 +159,7 @@ async function restore(entry){
  }
  if(entry.src.key&&isPDF(byKey(entry.src.key))){
   await jump(entry.src);
-  const d=docInfo(byKey(entry.src.key));d.other=entry.other;d.note=entry.note;
+  const d=docInfo(byKey(entry.src.key));d.compareKey=entry.compareKey||entry.other;d.note=entry.note;
  }else T.select('zotero-pane');
  Object.assign(state,{docks:{...entry.docks},flip:entry.flip,across:entry.across,companion:entry.companion,flipPair:entry.flipPair,pairRatio:entry.pairRatio,board:entry.board,width:{...entry.width},ratio:entry.ratio,vertical:entry.vertical,full:entry.full,compareHeight:entry.compareHeight,link:entry.link,linkZoom:entry.linkZoom});
  if(board().id===entry.board)Object.assign(board(),entry.viewport);else{state.board=board().id;missing++}
