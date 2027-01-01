@@ -138,7 +138,45 @@ window.runDuzheChecks=async()=>{
   const c=document.createElementNS(H,'canvas');c.width=c.height=8;
   check(screenshotTransfer(c.toDataURL('image/png')),'nativeImage');
   const occupied=[{top:80,bottom:160,left:200,right:400}];
-  check(avoidOverlap(200,80,200,80,occupied,660,600)[1]>=160,'avoid');
+  check(avoidOverlap(200,80,200,80,occupied,{left:6,top:76,right:654,bottom:594})[1]>=160,'avoid');
+  const oldScale=viewer.currentScaleValue,container=viewer.container,scroll=container.scrollTop;
+  const oldPins=state.pinStickies,oldMute=state.muteStickies;
+  const sticky={id:uid(),src:{key:current().key,page:0,fy:.4},text:'QA',top:.4,left:.35};
+  state.notes.push(sticky);
+  try{
+   state.pinStickies=state.muteStickies=false;
+   viewer.currentScale=.45;container.scrollTop=0;
+   render('sticky');await later(530);
+   const x=$(sticky.id),area=stickyBounds();
+   const move=async(toX,toY)=>{
+    const handle=x.querySelector('.dz-handle').getBoundingClientRect();
+    const send=(type,x,y)=>window.windowUtils.sendMouseEvent(type,x,y,0,1,0);
+    const sx=handle.left+6,sy=handle.top+10;
+    send('mousemove',sx,sy);await later(90);
+    send('mousedown',sx,sy);await later(30);
+    send('mousemove',toX,toY);await later(50);
+    send('mouseup',toX,toY);await later(170);
+   };
+   await move(area.left+2,area.top+165);
+   check(x.offsetLeft===area.left&&sticky.gutter?.side==='left','stickyLeftMargin');
+   await move(area.right-2,area.top+130);
+   check(x.offsetLeft+x.offsetWidth===area.right&&sticky.gutter?.side==='right','stickyRightMargin');
+   sticky.locked=true;
+   await move(area.left+2,area.top+165);
+   check(x.offsetLeft+x.offsetWidth===area.right,'stickyLocked');
+   viewer.currentScale=1.6;container.scrollTop=0;await later(350);
+   check(x.offsetLeft+x.offsetWidth===area.right,'stickyScale');
+   sticky.locked=false;
+   await move(area.right-2,area.bottom-2);
+   check(!x.hidden&&x.offsetTop+x.offsetHeight<=area.bottom+1,'stickyBottom');
+   render('sticky');await later(360);
+   const reopened=$(sticky.id);
+   check(!reopened.hidden&&reopened.offsetLeft+reopened.offsetWidth===area.right,'stickyReopen');
+  }finally{
+   render('');state.notes=state.notes.filter(n=>n!==sticky);
+   state.pinStickies=oldPins;state.muteStickies=oldMute;
+   viewer.currentScaleValue=oldScale;container.scrollTop=scroll;await later(320);
+  }
   formatted(preview,'|a|b|\n|---|---|\n|1|2|');check(preview.querySelectorAll('td').length===2,'table');
   const dup=copyToPage({src:source(),text:'copy'},2);check(dup.src.page===1,'pageCopy');state.notes.pop();
   const originalLive=state.liveMarkdown;state.liveMarkdown=false;

@@ -6,7 +6,16 @@ function geometry(src,r=reader()){
   const outer=r._iframe.getBoundingClientRect(),inner=frame(r).getBoundingClientRect(),b=node.getBoundingClientRect();
   const a=src.rect?[...pg.viewport.convertToViewportPoint(src.rect[0],src.rect[1]),...pg.viewport.convertToViewportPoint(src.rect[2],src.rect[3])]:[0,0,0,0];
   const top=outer.top+inner.top+b.top,left=outer.left+inner.left+b.left;
-  return {x:left+(src.fx??.55)*b.width,y:top+(src.fy??.12)*b.height,top,left,w:b.width,h:b.height,
+  const spread=node.parentElement?.classList.contains('spread')?node.parentElement:null;
+  const pages=spread?.querySelectorAll('.page');
+  let rowLeft=left,rowRight=left+b.width;
+  if(pages?.length>1)for(const other of pages){
+   if(other===node)continue;
+   const rect=other.getBoundingClientRect();
+   rowLeft=Math.min(rowLeft,left+rect.left-b.left);
+   rowRight=Math.max(rowRight,left+rect.right-b.left);
+  }
+  return {x:left+(src.fx??.55)*b.width,y:top+(src.fy??.12)*b.height,top,left,w:b.width,h:b.height,rowLeft,rowRight,
    anchor:src.rect?top+Math.min(a[1],a[3]):top+(src.fy??.12)*b.height};
  }catch(e){if(window.dzErrors&&dzErrors.length<5)dzErrors.push(String(e)+' '+e.stack)}
 }
@@ -243,12 +252,50 @@ function margin(p){
  }
  update();const t=setInterval(guard(update),130);cleanup.push(()=>clearInterval(t));
 }
+// The PDF scrollport excludes the reader toolbar, sidebars and scrollbars.
+// Measure it in the same window coordinates as geometry() and pointer events.
+function stickyBounds(){
+ const r=reader(),f=frame(r),c=pdf(r)?.pdfViewer?.container;
+ if(!f||!c?.clientWidth||!c.clientHeight)return;
+ const outer=r._iframe.getBoundingClientRect(),inner=f.getBoundingClientRect(),b=c.getBoundingClientRect();
+ const x=outer.left+inner.left,y=outer.top+inner.top;
+ const left=x+b.left+c.clientLeft,top=y+b.top+c.clientTop;
+ const area={
+  left:Math.ceil(Math.max(0,outer.left,x,left))+6,
+  top:Math.ceil(Math.max(0,outer.top,y,top))+6,
+  right:Math.floor(Math.min(window.innerWidth,outer.right,x+inner.width,left+c.clientWidth))-6,
+  bottom:Math.floor(Math.min(window.innerHeight,outer.bottom,y+inner.height,top+c.clientHeight))-6
+ };
+ if(area.right-area.left>=26&&area.bottom-area.top>=26)return area;
+}
+// Keep old on-paper coordinates. In a margin, remember the fraction of free
+// travel so changing monitor, zoom or card width doesn't cover the text.
+function placeSticky(d,g,area,w,h,x,y){
+ const left=clamp(x,area.left,area.right-w);
+ const top=clamp(y,area.top,area.bottom-h);
+ d.top=clamp((top-g.top)/g.h,0,1);
+ // A vertical drag on a narrow screen should preserve the wide-screen margin.
+ if(d.gutter&&Math.abs(left-stickyLeft(d,g,area,w))<.51)return;
+ d.left=(left-g.left)/g.w;
+ if(left+w<=g.rowLeft){
+  d.gutter={side:'left',ratio:(left-area.left)/Math.max(1,g.rowLeft-w-area.left)};
+ }else if(left>=g.rowRight){
+  d.gutter={side:'right',ratio:(area.right-w-left)/Math.max(1,area.right-w-g.rowRight)};
+ }else delete d.gutter;
+}
+function stickyLeft(d,g,area,w){
+ const min=area.left,max=area.right-w;
+ const ratio=clamp(d.gutter?.ratio??0,0,1);
+ if(d.gutter?.side==='left')return min+ratio*Math.max(0,Math.min(max,g.rowLeft-w)-min);
+ if(d.gutter?.side==='right')return max-ratio*Math.max(0,max-Math.max(min,g.rowRight));
+ return clamp(g.left+g.w*(d.left??.6),min,max);
+}
 function stickies(){
  box.style.display='none';split.style.display='none';
  const layer=el('div',document.documentElement,'dz-layer');
  const notes=entries().filter(n=>!n.markdown),item=current();
  if(state.muteStickies){cleanup.push(()=>layer.remove());return}
- const cards=notes.filter(n=>!(n.layout||n).hidden).sort((a,b)=>Number((b.layout||b).top!==undefined)-Number((a.layout||a).top!==undefined)).map((n,i)=>{
+ const cards=notes.filter(n=>!(n.layout||n).hidden).map(n=>{
   let d=n.layout||n,x=card(n,layer,true);
   const pin=state.pinStickies?icon(layer,'annotate-note','展开贴纸',()=>{x.classList.remove('pinned');x.querySelector('textarea')?.focus()}):null;
   if(pin){
@@ -261,41 +308,76 @@ function stickies(){
   }
   x.style.width=(d.width||246)+'px';
   x.style.opacity=(d.opacity||100)/100;
-  let gx,gy;
+  let origin;
   x.firstChild.style.minHeight='28px';
-  drag(x.firstChild,(dx,dy)=>{let g=geometry(n.src);if(!g)return;
-   d.left=clamp(gx+dx/g.w,0,.96);d.top=clamp(gy+dy/g.h,0,.99);position()
-  },save,e=>{if(pin||d.locked||e.target.closest('button'))return false;let g=geometry(n.src);if(!g)return false;gx=(x.offsetLeft-g.left)/g.w;gy=(x.offsetTop-g.top)/g.h});
-  const observer=new ResizeObserver(()=>{if(x.isConnected&&x.offsetWidth&&d.width!==x.offsetWidth){d.width=x.offsetWidth;save()}});
+  drag(x.firstChild,(dx,dy)=>{
+   const g=geometry(n.src),area=stickyBounds();
+   if(!area||!g?.w||!g.h)return;
+   placeSticky(d,g,area,x.offsetWidth,x.offsetHeight,origin.left+dx,origin.top+dy);
+   position(area,[]);
+  },()=>{origin=null;x.classList.remove('dragging');save()},e=>{
+   if(pin||d.locked||e.target.closest('button')||!geometry(n.src))return false;
+   origin=x.getBoundingClientRect();x.classList.add('dragging');
+  });
+  const observer=new ResizeObserver(()=>{
+   // Temporary viewport constraints must not replace a user-resized width.
+   const w=parseFloat(x.style.width);
+   if(x.isConnected&&x.offsetWidth&&Number.isFinite(w)&&(d.width||246)!==w){d.width=w;save()}
+  });
   observer.observe(x);cleanup.push(()=>observer.disconnect());
-  function position(used=[]){
-   let g=geometry(n.src);if(!g){x.hidden=true;if(pin)pin.hidden=true;return}
+  function position(area,used){
+   const g=geometry(n.src);
+   if(!g?.w||!g.h){x.hidden=true;if(pin)pin.hidden=true;return}
    let y=d.top===undefined?g.anchor:g.top+g.h*d.top;
-
-   x.hidden=!x.contains(document.activeElement)&&(y<65||y>window.innerHeight-24);
+   x.hidden=!origin&&!x.contains(document.activeElement)&&(y<area.top-6||y>area.bottom+6);
+   if(x.hidden){if(pin)pin.hidden=true;return}
+   let pinLeft;
    if(pin){
-    pin.hidden=x.hidden||!x.classList.contains('pinned');
+    pin.hidden=!x.classList.contains('pinned');
+    const edge=d.gutter?.side==='left'?g.rowLeft-26:g.rowRight;
+    [pinLeft,y]=avoidOverlap(clamp(edge,area.left,area.right-26),y,26,26,used,area);
     if(!pin.hidden){
-     const [left,top]=avoidOverlap(clamp(g.left+g.w-32,6,window.innerWidth-34),y,26,26,used,window.innerWidth,window.innerHeight);
-     pin.style.left=left+'px';pin.style.top=top+'px';used.push(pin.getBoundingClientRect());return;
+     pin.style.left=pinLeft+'px';pin.style.top=y+'px';used.push(pin.getBoundingClientRect());return;
     }
    }
-   if(x.hidden)return;
-   let left=clamp(g.left+g.w*(d.left??.6),0,window.innerWidth-x.offsetWidth-12);
-   if(pin){left=clamp(parseFloat(pin.style.left)-x.offsetWidth+26,5,window.innerWidth-x.offsetWidth-6);y=parseFloat(pin.style.top)}
-   y=clamp(y,76,Math.max(76,window.innerHeight-x.offsetHeight-6));
-   if(!pin&&d.top===undefined)[left,y]=avoidOverlap(left,y,x.offsetWidth,x.offsetHeight,used,window.innerWidth,window.innerHeight);
+   const w=x.offsetWidth,h=x.offsetHeight;
+   let left=stickyLeft(d,g,area,w);
+   y=clamp(y,area.top,area.bottom-h);
+   if(pin){
+    left=clamp(d.gutter?.side==='left'?pinLeft+26-w:pinLeft,area.left,area.right-w);
+   }else if(d.top===undefined){
+    const margins=[Math.min(g.rowRight+8,area.right-w),Math.max(g.rowLeft-w-8,area.left)]
+     .filter(pos=>pos>=g.rowRight||pos+w<=g.rowLeft);
+    [left,y]=avoidOverlap(left,y,w,h,used,area,margins);
+   }
    x.style.left=Math.round(left)+'px';x.style.top=Math.round(y)+'px';
    used.push(x.getBoundingClientRect());
   }
-  return position;
+  return {d,position};
  });
- let rounds=0;
- let t=setInterval(guard(()=>{
-  if(++rounds%12===0&&current()===item&&!layer.contains(document.activeElement)&&entries(item).filter(n=>!n.markdown).map(n=>n.id).join()!==notes.map(n=>n.id).join()){render();return}
-  const used=[];cards.forEach(f=>f(used));
+ let rounds=0,raf=0;
+ const update=guard(()=>{
+  const area=current()===item&&stickyBounds();
+  layer.hidden=!area;
+  if(!area)return;
+  layer.style.setProperty('--sticky-width',area.right-area.left+'px');
+  layer.style.setProperty('--sticky-height',area.bottom-area.top+'px');
+  const used=[];
+  // A newly dragged card immediately takes priority over automatic placement.
+  for(const manual of [true,false])for(const {d,position} of cards){
+   if((d.top!==undefined)===manual)position(area,used);
+  }
+ });
+ const schedule=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;update()})};
+ const container=pdf()?.pdfViewer?.container;
+ if(container)listen(container,'scroll',schedule);
+ listen(window,'resize',schedule);
+ update();
+ const t=setInterval(guard(()=>{
+  if(++rounds%12===0&&current()===item&&!layer.contains(document.activeElement)&&!layer.querySelector('.dragging')&&entries(item).filter(n=>!n.markdown).map(n=>n.id).join()!==notes.map(n=>n.id).join()){render();return}
+  update();
  }),120);
- cleanup.push(()=>{clearInterval(t);layer.remove()});
+ cleanup.push(()=>{clearInterval(t);cancelAnimationFrame(raf);layer.remove()});
 }
 let editorMenu=null;
 function noteZoom(list,d){
@@ -443,16 +525,18 @@ function stickyChoices(m){
  m.add('折叠为页边图标',()=>{state.pinStickies=!state.pinStickies;render()},!!state.pinStickies);
  m.add('暂时隐藏贴纸',()=>{state.muteStickies=!state.muteStickies;render()},!!state.muteStickies);
  m.add('显示全部贴纸',()=>{state.muteStickies=false;state.pinStickies=false;for(const n of all)delete (n.layout||n).hidden;render()});
- m.add('自动整理位置',()=>{for(const n of all){const d=n.layout||n;if(!d.locked){delete d.top;delete d.left}}render()});
+ m.add('自动整理位置',()=>{for(const n of all){const d=n.layout||n;if(!d.locked){delete d.top;delete d.left;delete d.gutter}}render()});
 }
-function avoidOverlap(x,y,w,h,used,W,H){
- const limit=H-h-6,top=76;
- for(const left of [x,x-w-8,x+w+8,6]){
-  if(left<0||left+w>W)continue;
-  for(const pos of [y,...used.map(r=>r.bottom+6),...used.map(r=>r.top-h-6)]){
+function avoidOverlap(x,y,w,h,used,area,margins=[]){
+ const limit=area.bottom-h,top=area.top;
+ const start=clamp(y,top,limit);
+ const rows=[start,...used.map(r=>r.bottom+6),...used.map(r=>r.top-h-6)];
+ for(const left of [...margins,x,x-w-8,x+w+8,area.left]){
+  if(left<area.left||left+w>area.right)continue;
+  for(const pos of rows){
    if(pos<top||pos>limit)continue;
    if(used.every(r=>left+w<=r.left||left>=r.right||pos+h<=r.top||pos>=r.bottom))return [left,pos];
   }
  }
- return [x,clamp(y,top,Math.max(limit,top))];
+ return [x,start];
 }
