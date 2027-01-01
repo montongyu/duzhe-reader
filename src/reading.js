@@ -5,10 +5,26 @@ function paintPaper(r=reader()){
  const filter=tones[state.tone]?.[1]||'';
  if(v.style.filter!==filter)v.style.filter=filter;
 }
+function applyTheme(id){
+ const pref='ui.systemUsesDarkTheme';
+ if(id==='auto')Services.prefs.clearUserPref(pref);
+ else Services.prefs.setIntPref(pref,id==='dark'?1:0);
+ state.theme=id;
+}
+let revealTimer;
+function revealTitle(show){
+ clearTimeout(revealTimer);
+ document.documentElement.classList.toggle('dz-reveal',show&&focusMode);
+ if(!show||!focusMode)return;
+ revealTimer=setTimeout(()=>{
+  if($('titlebar')?.matches(':hover')||$('dz-popup'))revealTitle(true);
+  else revealTitle(false);
+ },1400);
+}
 function immersive(on){
  focusMode=!!on&&!!current();
  document.documentElement.classList.toggle('dz-focus',focusMode);
- if(focusMode&&mode)render('');
+ revealTitle(false);
  window.dispatchEvent(new Event('resize'));
 }
 async function travel(delta){
@@ -38,6 +54,10 @@ function readingChoices(m){
   for(const k of ['focus','full','back','forward','copy']){
    const [label,,action]=actions[k];sub.add(label,action,k==='focus'?focusMode:k==='full'?window.fullScreen:undefined).setAttribute('acceltext',keys(k));
   }
+  sub.group('界面外观',t=>{
+   for(const [value,label] of [['auto','跟随系统'],['light','浅色'],['dark','深色']])
+    t.add(label,()=>{applyTheme(value);save()},state.theme===value);
+  });
   sub.group('纸张颜色',t=>{for(const [id,[label]] of Object.entries(tones))t.add(label,()=>{state.tone=id;paintPaper();paintPaper(secondary);save()},(state.tone||'normal')===id)});
   if(current()){
    const d=docInfo();sub.line();
@@ -100,7 +120,8 @@ function startReading(){
  const activity=()=>{lastActivity=Date.now()};
  function keydown(e){
   activity();
-  if(e.key==='Escape'&&focusMode){immersive(false);e.preventDefault();return}
+  if(e.isComposing)return;
+  if(e.key==='Escape'&&focusMode&&!e.target?.closest?.('textarea,input,[contenteditable=true]')){immersive(false);e.preventDefault();return}
   if(e.key==='Escape'&&expandedPanel){expandedPanel=false;render();e.preventDefault();return}
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||e.defaultPrevented||!e.key)return;
   const name=e.key.toUpperCase();
@@ -114,6 +135,7 @@ function startReading(){
   for(const name of ['pointerdown','wheel','pointermove'])w.addEventListener(name,activity,true);
   w.addEventListener('keydown',keydown,true);
  }
+ window.addEventListener('pointermove',e=>{if(focusMode&&e.clientY<6)revealTitle(true)},true);
  watch(window);
  let elapsed=0;
  const timer=setInterval(()=>{

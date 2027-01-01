@@ -37,6 +37,11 @@ window.runDuzheChecks=async()=>{
    linkPair('p'+current().key,'c'+card.id);linkPair('p'+current().key,'c'+card.id);
    await showGraph('c'+card.id);
    check(state.links.length===1&&box.querySelector('.dz-graph')&&box.textContent.includes('← 文献'),'backlink');
+   const plot=box.querySelector('.dz-graph'),rel=plot.querySelectorAll('.dz-rel');
+   check(rel.length>1&&plot.querySelector('path'),'graphEdges');
+   rel[1].click();check(rel[1].getAttribute('aria-pressed')==='true','graphSelect');
+   box.querySelector('.dz-disclose').click();check(!box.querySelector('[aria-label="取消关联"]'),'graphFold');
+   box.querySelector('.dz-disclose').click();
    const u=box.querySelector('[aria-label="取消关联"]');u.click();check(!state.links.length,'unlink');
   }finally{state.links=prev;render('board')}
   const path=PathUtils.join(PathUtils.parent(rootPath),'qa-workspace.json');
@@ -78,7 +83,7 @@ window.runDuzheChecks=async()=>{
   const oldTone=state.tone;
   state.tone='warm';paintPaper();check(pdf().pdfViewer.viewer.style.filter.includes('sepia'),'warm');
   state.tone=oldTone;paintPaper();trackPage();check(cursor>=0,'recentPages');
-  immersive(true);check(focusMode&&$('titlebar').getBoundingClientRect().height===0,'focus');immersive(false);
+  const priorMode=mode;immersive(true);check(mode===priorMode&&focusMode&&$('titlebar').getBoundingClientRect().height===0,'focus');immersive(false);
   const c=document.createElementNS(H,'canvas');c.width=c.height=8;
   check(screenshotTransfer(c.toDataURL('image/png')),'nativeImage');
   const occupied=[{top:80,bottom:160,left:200,right:400}];

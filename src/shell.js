@@ -295,7 +295,6 @@ function resize(){
  box.style.width=expandedPanel||state.full&&mode==='board'?'100%':width()+'px';
 }
 function render(m=mode){
- if(m&&focusMode)immersive(false);
  if(m!==mode||!current())expandedPanel=false;
  generation++;
  if(editor?.isConnected)editor.saveSync();
@@ -341,7 +340,7 @@ async function boot(){
   const saved=await recoverWorkspace(path);
   Object.assign(state,saved);
  }
- loaded=true;
+ loaded=true;applyTheme(state.theme||'light');
  let style=el('style',document.documentElement,'',css);
  await Z.Libraries.get(Z.Libraries.userLibraryID).waitForDataLoad('item');
  hookSelection();
