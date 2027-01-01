@@ -182,7 +182,21 @@
 .dz .dz-graph button:hover,.dz .dz-graph button[aria-pressed=true]{color:var(--color-accent);background:var(--material-sidepane)}
 .dz-grid{flex:1;overflow:auto;min-height:0;min-width:0}
 .dz-grid table{border-spacing:0;table-layout:fixed;width:max-content;font:inherit}
-.dz-grid :is(td,th){border-right:var(--material-border);border-bottom:var(--material-border);width:185px;max-width:185px;min-width:185px;padding:4px;vertical-align:top}
+.dz-grid :is(td,th){position:relative;border-right:var(--material-border);border-bottom:var(--material-border);width:144px;max-width:144px;min-width:144px;padding:4px;vertical-align:top;text-align:left}
+.dz-grid th{font-weight:normal;height:32px;vertical-align:middle;padding:0 8px}
+.dz-grid th button{width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:0 12px 0 0}
+.dz-grid th[aria-sort]::before{content:'⌃';position:absolute;right:9px;top:6px;pointer-events:none}
+.dz-grid th[aria-sort=descending]::before{transform:rotate(180deg)}
+.dz-col-grip{position:absolute;right:-1px;top:0;bottom:0;width:6px;cursor:col-resize}
+.dz-col-grip:hover{border-right:2px solid var(--blue)}
+.dz-grid tbody tr:nth-child(even){background:var(--material-stripe)}
+.dz-grid td:focus-within{outline:1px solid var(--blue);outline-offset:-1px}
+.dz-grid .dz-cell{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;padding:5px 23px 5px 4px;line-height:1.55;min-height:34px;outline:none}
+.dz-grid td .dz-icon{position:absolute;right:2px;top:4px;background:var(--bg)}
+.dz-grid td:not(:hover,:focus-within) .dz-icon{opacity:0;pointer-events:none}
+.dz-grid td button:not(.item,.dz-icon){color:var(--blue)}
+.dz-grid td:first-child .item{padding-right:20px}
+.dz-grid td textarea{padding-inline:4px 24px;background:var(--bg);resize:vertical}
 .dz-grid th{position:sticky;top:0;z-index:1;background:var(--material-toolbar)}
 .dz-grid :is(td,th):first-child{position:sticky;left:0;background:var(--bg)}
 .dz-grid th:first-child{z-index:2}
@@ -286,3 +300,13 @@
 .dz-node.simple.focused:not(:has(textarea)){outline:none;border-bottom:2px solid var(--blue);color:var(--blue);padding-bottom:3px}
 .dz-node.simple .dz-grip.plain{margin-top:0}
 .dz-node.simple:not(:hover,.focused,:focus-within) .dz-grip.plain::before{visibility:hidden}
+
+.dz-ws-divider{grid-area:2/1;align-self:stretch;width:5px;cursor:col-resize;z-index:1;margin-inline-start:calc(var(--tree-width) - 3px)}
+.dz-ws-divider:hover,.dz-ws-divider:active{background:linear-gradient(90deg,transparent 2px,var(--blue) 2px 3px,transparent 3px)}
+@container workspace (width < 370px){.dz-ws-divider{display:none}}
+.dz-ws-list .dz-ws-name{flex:1}
+.dz-ws-origin,.dz-ws-page{color:var(--soft);max-width:33%;overflow:hidden;text-overflow:ellipsis}
+.dz-ws-page{min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
+.dz-workspace .dz-ws-list button.dz-ws-row[aria-pressed=true]{background:var(--color-accent);color:var(--color-accent-text)}
+.dz-ws-row:is(:focus,[aria-pressed=true]) :is(.dz-ws-origin,.dz-ws-page){color:inherit}
+.dz-ws-list [aria-pressed=true] .dz-ws-icon{background-image:var(--white)}

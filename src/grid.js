@@ -79,6 +79,10 @@ function openGrid(){
  }));
  const opts=icon(h,'options','表格选项',()=>popupMenu(opts,pop=>{
   const m=menuBuilder(pop);
+  m.group('显示列',sub=>{
+   for(const c of g.columns)sub.add(c.name,()=>{c.hidden=!c.hidden;draw()},!c.hidden);
+   sub.line();sub.add('显示全部列',()=>{g.columns.forEach(c=>delete c.hidden);draw()});
+  });
   m.add('新增列…',()=>{const name=prompt('列名');if(name){g.columns.push({id:uid(),name});openGrid()}});
   m.add('新建表格…',()=>{const name=prompt('表格名称');if(name){const t=newGrid(name);grids.push(t);state.grid=t.id;openGrid()}});
   m.add('重命名…',()=>{const name=prompt('表格名称',g.name);if(name){g.name=name;openGrid()}});
@@ -101,13 +105,22 @@ function openGrid(){
   draw();
  });
  function draw(){
+  const x=area.scrollLeft,y=area.scrollTop;
   area.replaceChildren();const table=el('table',area),head=el('tr',el('thead',table));
+  function width(el,c){el.style.width=el.style.minWidth=el.style.maxWidth=(c.width||185)+'px'}
+  const columns=g.columns.filter(c=>!c.hidden);
   el('th',head,'','文献');
   for(const [i,c] of g.columns.entries()){
-   const th=el('th',head);
+   if(c.hidden)continue;
+   const th=el('th',head);width(th,c);
+   const grip=el('div',th,'dz-col-grip');grip.title='拖动调整列宽，双击恢复';
+   let start;
+   drag(grip,dx=>{c.width=clamp(start+dx,94,640);for(const r of table.rows)width(r.cells[th.cellIndex],c)},save,()=>{start=c.width||185});
+   grip.ondblclick=()=>{delete c.width;draw()};
    const b=button(th,c.name,()=>popupMenu(b,pop=>{
     const m=menuBuilder(pop);
     for(const [sign,title] of [[1,'升序'],[-1,'降序']])m.add(title,()=>{
+     g.sort={id:c.id,sign};
      g.rows.sort((a,b)=>{
       const x=a.cells[c.id]?.value?.trim(),y=b.cells[c.id]?.value?.trim();
       return !x||!y?Number(!x)-Number(!y):sign*compareValues(x,y);
@@ -115,8 +128,11 @@ function openGrid(){
     });
     m.add('重命名列…',()=>{const name=prompt('列名',c.name);if(name){c.name=name;openGrid()}});
     if(i)m.add('左移',()=>{g.columns.splice(i-1,0,...g.columns.splice(i,1));openGrid()});
+    if(i+1<g.columns.length)m.add('右移',()=>{g.columns.splice(i+1,0,...g.columns.splice(i,1));draw()});
+    m.add('隐藏列',()=>{c.hidden=true;draw()});
     m.add('移除列',()=>remove('columns',i));
    }));
+   if(g.sort?.id===c.id)th.setAttribute('aria-sort',g.sort.sign===1?'ascending':'descending');
   }
   const body=el('tbody',table);
   for(const [i,r] of g.rows.entries()){
@@ -124,11 +140,27 @@ function openGrid(){
    const tr=el('tr',body),first=el('td',tr);
    button(first,[r.title,r.author,r.year].filter(Boolean).join(' · '),()=>jump(r.src),r.title,'item');
    icon(first,'cross','从表中移除',()=>remove('rows',i));
-   for(const c of g.columns){
-    const td=el('td',tr),cell=r.cells[c.id]??={value:''};
+   for(const c of columns){
+    const td=el('td',tr),cell=r.cells[c.id]??={value:''};width(td,c);
     if(cell.image){const img=el('img',td);img.src=cell.image;img.style.maxWidth='100%'}
-    const t=input(td,c.name,cell.value,true);
-    t.oninput=()=>{cell.value=t.value;save()};
+    const value=el('div',td,'dz-cell',cell.value||'');value.tabIndex=0;
+    value.setAttribute('aria-label',c.name+' · '+r.title);
+    function edit(){
+     if(value.hidden)return;
+     const old=cell.value||'';value.hidden=true;
+     const t=input(td,c.name,old,true);value.after(t);t.focus();
+     t.setSelectionRange(t.value.length,t.value.length);
+     t.oninput=()=>{cell.value=t.value;delete g.sort;table.querySelector('[aria-sort]')?.removeAttribute('aria-sort');save()};
+     t.onblur=()=>{value.textContent=cell.value||'';value.hidden=false;t.remove()};
+     t.onkeydown=e=>{
+      if(e.isComposing||e.key!=='Escape'&&!(e.ctrlKey&&e.key==='Enter'))return;
+      e.preventDefault();e.stopPropagation();
+      if(e.key==='Escape'){cell.value=old;save()}
+      t.blur();value.focus();
+     };
+    }
+    td.ondblclick=e=>{if(!e.target.closest('button,textarea'))edit()};
+    value.onkeydown=e=>{if(!e.isComposing&&['Enter','F2'].includes(e.key)){e.preventDefault();e.stopPropagation();edit()}};
     td.ondrop=guard(async e=>{
      if(e.dataTransfer.getData('zotero/item'))return;
      e.stopPropagation();e.preventDefault();await cellDrop(cell,e.dataTransfer);draw();
@@ -158,7 +190,7 @@ function openGrid(){
     }
    }
   }
-  save();
+  area.scrollLeft=x;area.scrollTop=y;save();
  }
  draw();
 }

@@ -58,7 +58,13 @@ window.runDuzheChecks=async()=>{
    const cell=r.cells[grid.columns[0].id]={value:'=1+1'};
    await cellDrop(cell,{getData(t){return t==='zotero/annotation'?JSON.stringify([{attachmentItemID:current().id,text:'abc',position:{pageIndex:1}}]):''}});
    openGrid();const csv=gridCSV(grid);
-   check(box.querySelectorAll('tbody textarea').length===6&&csv.includes("'=1+1")&&csv.includes('第 2 页')&&cell.refs.length===1,'gridCSV');
+   const cells=box.querySelectorAll('tbody .dz-cell');
+   check(cells.length===6&&!box.querySelector('tbody textarea')&&cells[0].textContent===cell.value&&csv.includes("'=1+1")&&csv.includes('第 2 页')&&cell.refs.length===1,'gridCSV');
+   cells[0].dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
+   const edit=box.querySelector('tbody textarea');edit.value='中文编辑';edit.dispatchEvent(new Event('input'));
+   edit.blur();check(cell.value==='中文编辑'&&cells[0].textContent===cell.value&&!cells[0].hidden,'gridEdit');
+   grid.columns[0].hidden=true;openGrid();
+   check(box.querySelectorAll('.dz-cell').length===5&&gridCSV(grid).includes('中文编辑'),'gridHiddenExport');
   }finally{state.grids=oldGrids;render('board')}
   await storeWorkspace(payload,path);
   await IOUtils.writeUTF8(path,'{corrupt');
@@ -106,6 +112,9 @@ window.runDuzheChecks=async()=>{
   const toggle=get('.dz-ws-toggle');
   toggle.click();check(get('.dz-ws-kinds').hidden&&get('[data-filter="all"]').offsetHeight,'workspaceFilterCollapse');
   toggle.click();
+  get('[data-filter="current"]').click();check(!!get('[data-note="'+md.id+'"]'),'currentNotes');
+  get('[data-note="'+md.id+'"]').dispatchEvent(new MouseEvent('click',{ctrlKey:true}));
+  check(!!get('[data-note][aria-pressed="true"]')&&!!get('[aria-label*="所选笔记"]'),'noteSelect');
   get('[data-filter="annotation"]').click();
   check(!get('[data-note="'+md.id+'"]')&&!!get('[data-note^="a-"]'),'workspaceAnnotations');
   get('[data-filter="markdown"]').click();
