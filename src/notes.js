@@ -137,7 +137,15 @@ function card(n,p,sticky=false){
   }
   if(n.it){
    t.readOnly=!!n.it.annotationIsExternal;
-   t.onchange=guard(async()=>{if(!t.readOnly){n.it.annotationComment=t.value;await n.it.saveTx();toast('批注已保存')}});
+   let dirty=false,timer;
+   const persist=guard(async()=>{
+    clearTimeout(timer);
+    if(!dirty||t.readOnly||n.it.deleted)return;
+    dirty=false;n.it.annotationComment=t.value;
+    try{await n.it.saveTx()}catch(e){dirty=true;throw e}
+   });
+   t.addEventListener('input',()=>{dirty=true;clearTimeout(timer);timer=setTimeout(persist,450)});
+   t.onchange=persist;cleanup.push(persist);listen(window,'close',persist,true);
   }
  }
  return x;
@@ -203,7 +211,7 @@ function stickies(){
    let g=geometry(n.src);if(!g){x.hidden=true;return}
    let y=d.top===undefined?g.anchor:g.top+g.h*d.top;
    if(d.top===undefined&&n.it)y+=i%3*14;
-   x.hidden=y<80||y>window.innerHeight-30;
+   x.hidden=!x.contains(document.activeElement)&&(y<65||y>window.innerHeight-24);
    x.style.left=clamp(g.left+g.w*(d.left??.6),0,window.innerWidth-x.offsetWidth-12)+'px';
    x.style.top=Math.min(window.innerHeight-x.offsetHeight-6,y)+'px';
   }

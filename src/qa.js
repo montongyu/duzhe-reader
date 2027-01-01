@@ -62,6 +62,11 @@ window.runDuzheChecks=async()=>{
   await IOUtils.writeUTF8(path,'{corrupt');
   check((await recoverWorkspace(path)).version===1,'fallback');
   await storeWorkspace(payload,path);
+  const placeholder='dz-image:'+uid()+'.data';
+  await IOUtils.writeUTF8(path,JSON.stringify({version:1,boards:[temp],notes:[{text:'retained',image:placeholder}]}));
+  const safe=await readWorkspace(path);
+  check(safe.notes[0].text==='retained'&&safe.notes[0].missingImage===placeholder&&!safe.notes[0].image,'missingAsset');
+  await storeWorkspace(payload,path);
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);

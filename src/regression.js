@@ -1,6 +1,6 @@
 window.dzErrors=[];
 window.addEventListener('load',async()=>{
- const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest06");
+ const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest07");
  const put=o=>IOUtils.writeUTF8(root+'\\suite.json',JSON.stringify({...o,errors:dzErrors},null,2));
  let res={},D;
  const delay=ms=>new Promise(ok=>setTimeout(ok,ms));

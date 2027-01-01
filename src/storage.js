@@ -24,21 +24,30 @@ async function readWorkspace(path){
  const parsed=JSON.parse(await IOUtils.readUTF8(path));
  if(parsed.version!==1||!Array.isArray(parsed.boards)||!parsed.boards.length||!Array.isArray(parsed.notes)||
   parsed.boards.some(b=>!Array.isArray(b.nodes)||!Array.isArray(b.edges)))throw Error('无法读取工作区数据');
- const todo=[parsed],files=new Map();
+ const todo=[parsed],files=new Map();let missing=false;
  while(todo.length){
   const o=todo.pop();
   for(const [k,v] of Object.entries(o)){
    if(v&&typeof v==='object')todo.push(v);
-   if(k!=='image'||!v)continue;
+   if(k!=='image'&&k!=='missingImage'||!v)continue;
+   if(k==='missingImage'&&o.image){delete o.missingImage;continue}
    if(typeof v==='string'&&/^dz-image:[a-f0-9-]{36}\.data$/i.test(v)){
     const file=v.slice(9);
-    if(!files.has(file))files.set(file,await IOUtils.readUTF8(PathUtils.join(rootPath,'ReaderImages',file)));
-    o[k]=files.get(file);
-    imageCache.set(o[k],file);
+    const full=PathUtils.join(rootPath,'ReaderImages',file);
+    if(!files.has(file)){
+     if(!await IOUtils.exists(full)){
+      o.missingImage=v;delete o.image;missing=true;continue;
+     }
+     files.set(file,await IOUtils.readUTF8(full));
+    }
+    o.image=files.get(file);delete o.missingImage;
+    if(!validImage(o.image))throw Error('笔记图片数据异常');
+    imageCache.set(o.image,file);continue;
    }
    if(!validImage(o[k]))throw Error('笔记图片数据异常');
   }
  }
+ if(missing)toast('部分图片缺失，已保留笔记和图片引用。可从文库备份找回。',true);
  return parsed;
 }
 async function recoverWorkspace(path){

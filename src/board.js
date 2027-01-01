@@ -6,6 +6,7 @@ function checkpoint(b){
  while(h.past.length>24||h.past.length>1&&h.past.reduce((n,s)=>n+s.length,0)>12000000)h.past.shift();
 }
 function undo(b,redo=false){
+ activeBoard?.finishCard();
  const h=history(b),[from,to]=redo?[h.future,h.past]:[h.past,h.future];
  if(!from.length)return toast(redo?'没有可重做的操作':'没有可撤销的操作');
  to.push(snapshot(b));Object.assign(b,JSON.parse(from.pop()));activeBoard?.draw();save();
@@ -14,7 +15,10 @@ function insert(data,point){
  let b=board();activeBoard?.finishCard();checkpoint(b);
  let n={id:uid(),x:point?.x??(36-b.x)/b.zoom,y:point?.y??(36-b.y)/b.zoom,text:data.text||'',src:data.src,note:data.note};
  if(data.image&&/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/]+=*$/i.test(data.image))n.image=data.image;
- if(!point)while(b.nodes.some(a=>Math.abs(a.x-n.x)<200&&Math.abs(a.y-n.y)<116))n.y+=132;
+ if(!point)for(const a of [...b.nodes].sort((l,r)=>l.y-r.y)){
+  if(n.x<a.x+(a.w||220)&&a.x<n.x+220&&n.y<a.y+(a.h||120)&&a.y<n.y+120)
+   n.y=a.y+(a.h||120)+12;
+ }
  b.nodes.push(n);activeBoard?.draw();save();return n;
 }
 function makeTree(b){checkpoint(b);arrange(b,b.direction);save()}
