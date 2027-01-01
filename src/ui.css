@@ -268,3 +268,18 @@
 .dz-md tr:nth-child(odd):not(:first-child){background:var(--material-stripe)}
 .dz .dz-selection{position:absolute;max-width:calc(100% - 4px);background:var(--material-background);border:var(--material-border);border-radius:6px;box-shadow:0 2px 7px #0002;z-index:4;padding:2px}
 .dz .dz-selection button{padding:2px 5px}
+
+.dz-stage.dots{background-image:radial-gradient(circle at 1px 1px,var(--fill-quarternary) 1px,transparent 1.15px)}
+.dz-world path.near{stroke:var(--blue);stroke-width:2.25}
+.dz-world path.far:not(:hover){opacity:.35}
+.dz-world path:hover{stroke:var(--blue);stroke-width:4}
+.dz-node .dz-grip{gap:1px;padding:0;z-index:1}
+.dz-node .dz-grip.plain{height:22px;margin-top:-5px}
+.dz-node .dz-grip.plain::before{content:'';width:24px;height:3px;border-radius:3px;background:var(--fill-quinary)}
+.dz-node .dz-grip.plain:hover::before{background:var(--fill-tertiary)}
+.dz-node .dz-grip .dz-grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft)}
+.dz-node.simple:not(:has(textarea)){border:none;border-bottom:1px solid var(--fill-tertiary);border-radius:4px 4px 0 0;background:var(--wash);padding-block:4px}
+.dz-node.simple .body{text-align:center;padding-top:0}
+.dz-node.simple.focused:not(:has(textarea)){outline:none;border-bottom:2px solid var(--blue);color:var(--blue);padding-bottom:3px}
+.dz-node.simple .dz-grip.plain{margin-top:0}
+.dz-node.simple:not(:hover,.focused,:focus-within) .dz-grip.plain::before{visibility:hidden}

@@ -27,6 +27,14 @@ function citation(s){
  if(!s?.key)return '';
  const item=byKey(s.key);return (item?fileName(item):'附件已移除')+' · 第 '+((s.page||0)+1)+' 页';
 }
+function wirePath(style,x,y,u,v,horizontal=false){
+ const m=(x+u)/2,k=(y+v)/2;
+ const start='M'+x+','+y;
+ if(style==='fish')return start+' H'+(u-42)+' L'+u+','+v;
+ if(style==='line')return start+' L'+u+','+v;
+ if(style==='elbow')return start+(!horizontal&&Math.abs(u-x)<180?' V'+k+' H'+u+' V'+v:' H'+m+' V'+v+' H'+u);
+ return start+' C'+m+','+y+' '+m+','+v+' '+u+','+v;
+}
 async function writeExport(b,path,kind){
  let s;
  if(kind==='canvas'){
@@ -41,7 +49,7 @@ async function writeExport(b,path,kind){
   const lookup=new Map(cards.map(n=>[n.id,n]));
   for(const e of b.edges){
    let l=lookup.get(e.from),r=lookup.get(e.to);
-   if(l&&r)s+='<path stroke="#909090" stroke-width="2" d="M'+(l.x+(l.w||220)/2)+' '+(l.y+30)+'L'+(r.x+(r.w||220)/2)+' '+(r.y+30)+'"/><text x="'+((l.x+r.x)/2+((l.w||220)+(r.w||220))/4)+'" y="'+((l.y+r.y)/2+30)+'">'+esc(e.text||'')+'</text>';
+   if(l&&r)s+='<path stroke="#909090" stroke-width="2" '+(e.style==='dash'?'stroke-dasharray="6 5"':'')+' fill="none" d="'+wirePath(e.style,l.x+(l.w||220)/2,l.y+30,r.x+(r.w||220)/2,r.y+30)+'"/><text x="'+((l.x+r.x)/2+((l.w||220)+(r.w||220))/4)+'" y="'+((l.y+r.y)/2+30)+'">'+esc(e.text||'')+'</text>';
   }
   for(const n of cards){
    s+='<g transform="translate('+n.x+' '+n.y+')"><rect width="'+(n.w||220)+'" height="'+n.h+'" rx="5" fill="white" stroke="'+(/^#[a-f0-9]{6}$/i.test(n.color)?n.color:'#cdcdcd')+'"/>';
@@ -148,6 +156,7 @@ function canvas(p){
   }
   m.group('思维导图',g=>{
    for(const [dir,l] of [['right','向右展开'],['left','向左展开'],['down','向下展开'],['up','向上展开'],['both','双侧展开'],['fish','鱼骨图']])g.add(l,()=>tree(dir));
+   g.add('简洁文字分支',()=>{b.simple=!b.simple;draw()},!!b.simple);
    g.group('按层级着色',sub=>{for(const [code,name] of [['ocean','海蓝'],['autumn','秋日'],['','清除颜色']])sub.add(name,()=>{themeTree(b,code);draw()})});
    g.add('展开所有分支',()=>{checkpoint(b);b.nodes.forEach(n=>n.fold=false);draw();fit()});
    g.add('大纲视图',()=>{
@@ -215,7 +224,12 @@ function canvas(p){
    selected=new Set([n.id]);draw();center(n);toast((b.hit+1)+' / '+hits.length);
   });
   add('对齐到网格',()=>{b.snap=!b.snap;save()},!!b.snap);
-  add('显示缩略图',()=>{b.map=!b.map;update()},!!b.map);
+  add('显示点阵',()=>{b.dots=!b.dots;update()},!!b.dots);
+  add('显示完整来源',()=>{b.sources=!b.sources;draw()},!!b.sources);
+  group('缩略图',g=>{
+   for(const [v,label] of [[false,'隐藏'],[true,'始终显示'],['auto','超出窗口时显示']])
+    g.add(label,()=>{b.map=v;update()},(b.map||false)===v);
+  });
   topics({add,line,group},target);
   add('分组…',()=>{
    let nodes=b.nodes.filter(n=>selected.has(n.id));
@@ -273,6 +287,12 @@ function canvas(p){
  cleanup.push(()=>{if(frameID)cancelAnimationFrame(frameID)});
  const paint=overview(stage,b,n=>!hidden.has(n.id));
  function update(){
+  stage.classList.toggle('dots',!!b.dots);
+  if(b.dots){
+   const step=24*b.zoom*2**Math.max(0,Math.ceil(Math.log2(.55/b.zoom)));
+   stage.style.backgroundSize=step+'px '+step+'px';
+   stage.style.backgroundPosition=b.x+'px '+b.y+'px';
+  }
   paint();
   world.style.transform='translate('+b.x+'px,'+b.y+'px) scale('+b.zoom+')';
   
@@ -304,8 +324,10 @@ function canvas(p){
    const hit=n.x<=right&&n.y<=bottom&&n.x+c.offsetWidth>=left&&n.y+c.offsetHeight>=top;
    if(hit)selected.add(n.id);c.classList.toggle('focused',hit);
   }
- },()=>{rect?.remove();rect=null;save()},e=>{
+  redrawLines();
+ },()=>{if(rect)redrawLines();rect?.remove();rect=null;save()},e=>{
   if(e.target!==stage)return false;stage.focus();bx=b.x;by=b.y;
+  if(!e.shiftKey&&selected.size){selected.clear();for(const c of map.values())c.classList.remove('focused');redrawLines()}
   if(e.shiftKey){const q=pt(e);bx=q.x;by=q.y;rect=el('div',stage,'dz-marquee')}
  });
  stage.ondblclick=e=>{if(e.target===stage){let text=prompt('卡片内容');if(text)insert({text},pt(e))}};
@@ -318,20 +340,31 @@ function canvas(p){
   for(const edge of b.edges){
    if(hidden.has(edge.from)||hidden.has(edge.to))continue;
    const a=lookup.get(edge.from),d=lookup.get(edge.to);if(!a||!d)continue;
-   const x=a.x+(a.w||220)/2,y=a.y+heights.get(a.id)/2,u=d.x+(d.w||220)/2,v=d.y+heights.get(d.id)/2,m=(x+u)/2;
+   const left=a.x+(a.w||220)/2,right=d.x+(d.w||220)/2;
+   const horizontal=b.simple&&Math.abs(right-left)>=((a.w||220)+(d.w||220))/2;
+   const side=Math.sign(right-left);
+   const x=horizontal?left+side*(a.w||220)/2:left,u=horizontal?right-side*(d.w||220)/2:right,m=(x+u)/2;
+   const anchor=n=>n.y+heights.get(n.id)*(horizontal&&node(n)?.classList.contains('simple')?1:.5);
+   const y=anchor(a),v=anchor(d);
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-   path.setAttribute('d',roots?.has(a.id)?'M'+x+','+y+' H'+(u-42)+' L'+u+','+v:edge.style==='line'?'M'+x+','+y+' L'+u+','+v:'M'+x+','+y+' C'+m+','+y+' '+m+','+v+' '+u+','+v);svg.append(path);
+   path.setAttribute('d',wirePath(roots?.has(a.id)?'fish':edge.style,x,y,u,v,horizontal));svg.append(path);
+   const focus=selected.size||first;
+   const near=selected.has(a.id)||selected.has(d.id)||first===a.id||first===d.id;
+   if(focus)path.classList.add(near?'near':'far');
    if(edge.style==='dash')path.style.strokeDasharray='6 5';
    path.oncontextmenu=e=>{e.stopPropagation();popupMenu(stage,pop=>{
-    for(const [v,label] of [['curve','曲线'],['line','直线'],['dash','虚线']])menuBuilder(pop).add(label,()=>{checkpoint(b);edge.style=v;wires();save()},(edge.style||'curve')===v);
+    for(const [v,label] of [['curve','曲线'],['line','直线'],['elbow','直角折线'],['dash','虚线']])menuBuilder(pop).add(label,()=>{checkpoint(b);edge.style=v;wires();save()},(edge.style||'curve')===v);
    },e)};
    const txt=document.createElementNS(path.namespaceURI,'text');txt.setAttribute('x',m);txt.setAttribute('y',(y+v)/2-4);txt.setAttribute('fill','var(--fill-secondary)');txt.setAttribute('text-anchor','middle');txt.textContent=(u<x?'◀ ':'')+(edge.text||'')+(u>=x?' ▶':'');svg.append(txt);
+   if(focus&&!near)txt.style.opacity='.35';
+   if(b.simple)txt.textContent=edge.text||'';
    path.onclick=txt.onclick=()=>{let l=prompt('连线说明，输入 - 删除连线',edge.text||'');if(l!==null){checkpoint(b);if(l==='-')b.edges=b.edges.filter(t=>t!==edge);else edge.text=l;wires();save()}};
   }
  }
  function draw(){
   finishCard();hidden.clear();
   const children=new Map();
+  const branches=new Set(b.edges.map(e=>e.to));
   for(const e of b.edges){if(!children.has(e.from))children.set(e.from,[]);children.get(e.from).push(e.to)}
   for(const root of b.nodes.filter(t=>t.fold)){
    if(hidden.has(root.id))continue;
@@ -348,6 +381,8 @@ function canvas(p){
    if(hidden.has(n.id))continue;
    const card=el('div',world,'dz-card dz-node'),head=row(card);
    const size=()=>{card.style.width=(n.w||220)+'px';card.style.height=n.h?n.h+'px':'auto';card.classList.toggle('fixed',!!n.h)};size();
+   head.classList.add('dz-grip');
+   card.classList.toggle('simple',!!b.simple&&branches.has(n.id)&&!n.image&&!n.shape);
    if(n.shape)card.dataset.shape=n.shape;
    if(n.color)card.style.borderTop='3px solid '+n.color;
    const handle=el('div',card,'dz-resizer');let w,h;
@@ -355,9 +390,11 @@ function canvas(p){
    map.set(n.id,card);card.classList.toggle('focused',n.id===first||selected.has(n.id));
    const move=()=>{card.style.left=n.x+'px';card.style.top=n.y+'px'};move();
    if(n.group&&n.src?.key)el('div',card,'dz-caption',n.group)
-   const grip=el('span',head,'dz-grow',n.src?.key?citation(n.src):n.group||'');
+   if(n.src?.key)itemGlyph(head,'item-type/attachment-pdf').title=citation(n.src);
+   const grip=el('span',head,'dz-grow',n.src?.key&&b.sources?citation(n.src):n.src?.key?'':n.group||'');
    if(n.symbol)grip.textContent=n.symbol+' '+grip.textContent;
-   grip.title=grip.textContent;
+   grip.title=citation(n.src)||grip.textContent;
+   if(!grip.textContent&&!n.src?.key)head.classList.add('plain');
    if(n.src?.key)icon(head,'show-item','定位到来源',async()=>{if(state.full&&mode==='board'){state.full=false;render()}await jump(n.src)}).classList.add('dz-source');
    if(children.has(n.id))icon(head,n.fold?'plus':'minus','折叠或展开分支',()=>{checkpoint(b);n.fold=!n.fold;draw()});
    icon(head,first===n.id?'unlink':'link',first===n.id?'取消连线':'连线',()=>{
@@ -408,9 +445,9 @@ function canvas(p){
     }
     for(const [t,px,py] of group){const round=v=>b.snap?Math.round(v/12)*12:v;t.x=round(px+dx/b.zoom);t.y=round(py+dy/b.zoom);node(t).style.left=t.x+'px';node(t).style.top=t.y+'px'}redrawLines()},finishMove,e=>{
     if(e.target.closest('button'))return false;
-    if(e.ctrlKey){if(selected.has(n.id))selected.delete(n.id);else selected.add(n.id);card.classList.toggle('focused',selected.has(n.id));return false}
+    if(e.ctrlKey){if(selected.has(n.id))selected.delete(n.id);else selected.add(n.id);card.classList.toggle('focused',selected.has(n.id));redrawLines();return false}
     stage.focus();reparent=e.altKey;target=null;
-    if(!selected.has(n.id)){selected=new Set([n.id]);for(const c of map.values())c.classList.toggle('focused',c===card)}
+    if(!selected.has(n.id)){selected=new Set([n.id]);for(const c of map.values())c.classList.toggle('focused',c===card);redrawLines()}
     group=b.nodes.filter(t=>!hidden.has(t.id)&&(t===n||!e.shiftKey&&(n.group&&t.group===n.group||selected.has(n.id)&&selected.has(t.id)))).map(t=>[t,t.x,t.y]);
    });
   }

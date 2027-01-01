@@ -23,6 +23,8 @@ window.runDuzheChecks=async()=>{
   check(copyBoard(temp).nodes[0].id!==card.id,'duplicate');
   const child=insert({text:'child'});check(changeParent(temp,child,card)&&!changeParent(temp,card,child),'parentCycle');
   arrange(temp,'down');check(child.y>card.y&&outline(temp).includes('  - child'),'mindOutline');
+  temp.simple=true;temp.edges[0].style='elbow';activeBoard.draw();
+  check(activeBoard.node(child).classList.contains('simple')&&activeBoard.stage.querySelector('path').getAttribute('d').includes(' V'),'mindWire');
   state.companion='study';state.docks={compare:'left'};render('compare');
   try{
    for(let i=0;i<80&&(!secondary||!activeBoard);i++)await later(60);

@@ -35,6 +35,10 @@ function overview(parent,b,visible){
   c.hidden=!b.map;if(!b.map)return;
   const ns=b.nodes.filter(visible);
   const x=-b.x/b.zoom,y=-b.y/b.zoom,w=parent.clientWidth/b.zoom,h=parent.clientHeight/b.zoom;
+  if(b.map==='auto'){
+   c.hidden=!ns.some(n=>n.x<x||n.y<y||n.x+(n.w||220)>x+w||n.y+(activeBoard?.node(n)?.offsetHeight||n.h||100)>y+h);
+   if(c.hidden)return;
+  }
   l=Math.min(x,...ns.map(n=>n.x))-25;t=Math.min(y,...ns.map(n=>n.y))-25;
   z=Math.min(300/(Math.max(x+w,...ns.map(n=>n.x+(n.w||220)))-l+25),188/(Math.max(y+h,...ns.map(n=>n.y+(n.h||100)))-t+25));
   ctx.clearRect(0,0,300,188);ctx.fillStyle='#888';

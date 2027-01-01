@@ -10,7 +10,7 @@ using System.Security.Cryptography;
 using System.Reflection;
 #if !LAUNCHER
 [assembly:AssemblyTitle("读者文库管理")]
-[assembly:AssemblyVersion("3.5.0.0")]
+[assembly:AssemblyVersion("3.6.0.0")]
 #endif
 class LibraryTool{
  static string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DuzheReader");
