@@ -15,11 +15,12 @@ async function pick(title,ext='pdf',name){
 async function allPDF(){
  return (await Z.Items.getAll(Z.Libraries.userLibraryID,false,false)).filter(a=>isPDF(a)&&!a.parentItem?.deleted);
 }
+function statuses(){return [['later','稍后阅读'],['reading','阅读中'],['done','已精读'],...(state.statuses||[])]}
 let libraryFilter='all',query='';
 async function paperList(p,fn,except,filters=false){
  const sr=row(p,'dz-tools'),search=input(sr,except?'选择第二篇 PDF':'搜索 PDF',filters?query:'');
  let filter;
- if(filters)filter=choose(sr,[['all','所有文献'],['fav','收藏'],['later','稍后阅读'],['reading','阅读中'],['done','已精读']],libraryFilter,()=>draw());
+ if(filters)filter=choose(sr,[['all','所有文献'],['fav','收藏'],...statuses()],libraryFilter,()=>draw());
  const list=el('div',p,'dz-list');
  const papers=(await allPDF()).filter(a=>a.key!==except);
  await Z.Items.loadDataTypes([...new Set(papers.map(x=>x.parentItem||x))],['itemData']);
@@ -38,7 +39,7 @@ async function paperList(p,fn,except,filters=false){
    const b=button(list,(d.fav?'★  ':'')+title,()=>fn(a),a.attachmentFilename,'item dz-pdf');
    b.dataset.key=a.key;
    if(filters)b.oncontextmenu=e=>{e.stopPropagation();paperMenu(a,b,e)};
-   const detail=[{reading:'阅读中',later:'稍后阅读',done:'已精读'}[d.status],d.total?'第 '+(d.page+1)+' / '+d.total+' 页':''].filter(Boolean).join('   ·   ');
+   const detail=[statuses().find(([id])=>id===d.status)?.[1],d.total?'第 '+(d.page+1)+' / '+d.total+' 页':''].filter(Boolean).join('   ·   ');
    if(detail)el('small',b,'',detail);
    b.draggable=true;b.ondragstart=e=>{e.dataTransfer.setData('zotero/item',String(a.id));e.dataTransfer.setData('text/plain',title)};
   }
@@ -52,7 +53,15 @@ function paperMenu(a,b,e){
   add('打开',()=>openPDF(a));
   if(current()&&current().key!==a.key)add('与当前文献对读',()=>{docInfo().compareKey=a.key;render('compare')});
   add('收藏',()=>{d.fav=!d.fav;render()},!!d.fav);
-  group('阅读状态',m=>{for(const [v,l] of [['','未标记'],['later','稍后阅读'],['reading','阅读中'],['done','已精读']])m.add(l,()=>{d.status=v;render()},(d.status||'')===v)});
+  group('阅读状态',m=>{for(const [v,l] of [['','未标记'],...statuses()])m.add(l,()=>{d.status=v;render()},(d.status||'')===v);
+   m.add('新增状态…',()=>{const name=prompt('阅读状态')?.trim();if(!name||statuses().some(x=>x[1]===name))return;
+    d.status=uid();(state.statuses??=[]).push([d.status,name]);libraryFilter='all';render()});
+   if(state.statuses?.length)m.group('移除自定义状态',sub=>{for(const [id,name] of state.statuses)sub.add(name,()=>{
+    if(!confirm('移除状态「'+name+'」并清空此标记？'))return;
+    for(const doc of Object.values(state.docs))if(doc.status===id)delete doc.status;
+    state.statuses=state.statuses.filter(x=>x[0]!==id);libraryFilter='all';render();
+   })});
+  });
   add('添加到画布',()=>{insert({text:fileName(a),src:{key:a.key,page:d.page||0}});toast('已添加到「'+board().name+'」')});
   add('关联与反向引用',()=>showGraph('p'+a.key));line();
   add('修改显示标题…',async()=>{const t=window.prompt('显示标题',fileName(a))?.trim();if(t){a.setField('title',t);await a.saveTx();render()}});

@@ -36,6 +36,10 @@ function markdownEditor(list,n){
     if(!confirm('恢复此版本？'))return;rememberNote(n);t.value=n.text=v.text;show(false);save();
    });
   });
+  m.add('保存为自定义模板…',()=>{
+   const title=prompt('模板名称')?.trim();if(!title)return;
+   (state.templates??=[]).push([title,t.value]);save();
+  });
   m.add('导出 Markdown…',async()=>{const f=await pick('保存 Markdown','md','阅读笔记.md');if(f)await IOUtils.writeUTF8(f,n.text)});
   m.add('移到笔记回收站',()=>{archiveNote(n);render()});
   m.line();
@@ -50,6 +54,7 @@ function markdownMenu(m,a){
  m.group('从模板新建',sub=>{
   for(const [title,body] of templates())sub.add(title,()=>start('# '+fileName(a)+'\n\n'+body));
  });
+ if(state.templates?.length)m.group('移除自定义模板',sub=>state.templates.forEach(([name],i)=>sub.add(name,()=>{if(confirm('移除模板「'+name+'」？')){state.templates.splice(i,1);save()}})));
  m.add('导入 Markdown…',async()=>{
   const path=await pick('导入 Markdown','md');if(!path)return;
   if((await IOUtils.stat(path)).size>2000000)throw Error('笔记不能超过 2 MB');
@@ -62,5 +67,5 @@ function markdownMenu(m,a){
  });
 }
 function templates(){
- return [['精读','## 研究问题\n\n## 方法\n\n## 实验与证据\n\n## 局限与思考\n\n'],['复现','## 数据集\n\n## 训练配置\n\n## 结果\n\n| 指标 | 原文 | 复现 |\n| --- | --- | --- |\n|  |  |  |\n\n## 误差分析\n']];
+ return [...(state.templates||[]),['精读','## 研究问题\n\n## 方法\n\n## 实验与证据\n\n## 局限与思考\n\n'],['复现','## 数据集\n\n## 训练配置\n\n## 结果\n\n| 指标 | 原文 | 复现 |\n| --- | --- | --- |\n|  |  |  |\n\n## 误差分析\n']];
 }

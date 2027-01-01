@@ -3,11 +3,20 @@ function newGrid(name='论文对比'){
 }
 function gridCSV(g){
  const esc=s=>{let v=String(s??'');if(/^\s*[=+\-@\t\r]/.test(v))v="'"+v;return '"'+v.replaceAll('"','""')+'"'};
+ const lines=gridRows(g);
+ return '\uFEFF'+lines.map(a=>a.map(esc).join(',')).join('\r\n');
+}
+function gridRows(g){
  const lines=[['文献','作者','年份',...g.columns.flatMap(c=>[c.name,c.name+' · 来源'])]];
  for(const r of g.rows)lines.push([r.title,r.author,r.year,...g.columns.flatMap(c=>{
   const cell=r.cells[c.id];return [cell?.value,(cell?.refs||[]).map(citation).join(' / ')];
  })]);
- return '\uFEFF'+lines.map(a=>a.map(esc).join(',')).join('\r\n');
+ return lines;
+}
+function compareValues(a,b){
+ const s=String(a??'').trim(),t=String(b??'').trim();
+ if(s&&t&&Number.isFinite(Number(s))&&Number.isFinite(Number(t)))return Number(s)-Number(t);
+ return s.localeCompare(t,'zh',{numeric:true});
 }
 async function addPaper(g,item){
  const file=isPDF(item)?item:await item?.getBestAttachment?.();
@@ -74,6 +83,7 @@ function openGrid(){
   m.add('新建表格…',()=>{const name=prompt('表格名称');if(name){const t=newGrid(name);grids.push(t);state.grid=t.id;openGrid()}});
   m.add('重命名…',()=>{const name=prompt('表格名称',g.name);if(name){g.name=name;openGrid()}});
   m.add('恢复上一项移除',()=>{if(g.trash){g[g.trash.key].splice(g.trash.index,0,g.trash.value);delete g.trash;openGrid()}}).disabled=!g.trash;
+  m.add('导出 Excel…',async()=>{const path=await pick('保存对比表','xlsx',g.name+'.xlsx');if(path)await IOUtils.write(path,gridWorkbook(g),{tmpPath:path+'.'+uid()+'.tmp'})});
   m.add('导出 CSV…',async()=>{const path=await pick('保存对比表','csv',g.name+'.csv');if(path)await IOUtils.writeUTF8(path,gridCSV(g))});
  }));
  const field=input(h,'筛选');field.oninput=draw;
@@ -97,6 +107,12 @@ function openGrid(){
    const th=el('th',head);
    const b=button(th,c.name,()=>popupMenu(b,pop=>{
     const m=menuBuilder(pop);
+    for(const [sign,title] of [[1,'升序'],[-1,'降序']])m.add(title,()=>{
+     g.rows.sort((a,b)=>{
+      const x=a.cells[c.id]?.value?.trim(),y=b.cells[c.id]?.value?.trim();
+      return !x||!y?Number(!x)-Number(!y):sign*compareValues(x,y);
+     });draw();
+    });
     m.add('重命名列…',()=>{const name=prompt('列名',c.name);if(name){c.name=name;openGrid()}});
     if(i)m.add('左移',()=>{g.columns.splice(i-1,0,...g.columns.splice(i,1));openGrid()});
     m.add('移除列',()=>remove('columns',i));
@@ -110,6 +126,7 @@ function openGrid(){
    icon(first,'cross','从表中移除',()=>remove('rows',i));
    for(const c of g.columns){
     const td=el('td',tr),cell=r.cells[c.id]??={value:''};
+    if(cell.image){const img=el('img',td);img.src=cell.image;img.style.maxWidth='100%'}
     const t=input(td,c.name,cell.value,true);
     t.oninput=()=>{cell.value=t.value;save()};
     td.ondrop=guard(async e=>{
@@ -118,6 +135,8 @@ function openGrid(){
     });
     const plus=icon(td,'link','添加引用',()=>popupMenu(plus,pop=>{
      const m=menuBuilder(pop);
+     m.add('插入图片…',async()=>{const img=await pickImage();if(img){cell.image=img;draw()}});
+     if(cell.image)m.add('移除图片',()=>{delete cell.image;draw()});
      if(current())m.add('引用当前页或选文',()=>{addEvidence(cell,selection()||{src:source()});draw()});
      m.add('从笔记库选择…',async()=>{
       const notes=await noteIndex();if(!p.isConnected)return;

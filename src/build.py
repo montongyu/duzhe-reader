@@ -105,7 +105,7 @@ def patch(k,s):
   once('this.addAttachmentFromDialog = async function (link, parentItemID, files = null) {','this.addAttachmentFromDialog = async function (link, parentItemID, files = null) { link=false;')
   s+='\n;(()=>{\nconst css='+json.dumps(Path('src/ui.css').read_text('utf8'))+';\n'
   s+='const mathEngine=(()=>{const module={exports:{}},exports=module.exports;\n'+Path('work/node_modules/katex/dist/katex.min.js').read_text('utf8')+'\nreturn module.exports;})();\n'
-  for name in ('shell','reading','storage','migration','library','format','markdown','notes','canvasTools','mind','board','dock','graph','grid','layout','export'):
+  for name in ('shell','reading','storage','migration','library','format','markdown','notes','canvasTools','mind','board','dock','graph','grid','xlsx','layout','export'):
    s+=Path('src/'+name+'.js').read_text('utf8')+'\n'
   if test:s+=Path('src/qa.js').read_text('utf8')+'\n'
   s+='boot().catch(report);\n})();\n'
@@ -117,7 +117,7 @@ def patch(k,s):
   once('class="titlebar-icon"', 'class="titlebar-icon" style="background-size:contain;background-repeat:no-repeat;"')
   for id in ['zotero-tb-sync','checkForUpdates','zotero-tb-lookup']:
    once('id="'+id+'"','id="'+id+'" style="display:none !important"')
-  once('ZoteroPane.openAboutDialog();',"alert('读者 2.7.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
+  once('ZoteroPane.openAboutDialog();',"alert('读者 2.8.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
  elif k.endswith('/preferences_advanced.xhtml'):
   once('<groupbox aria-label="&zotero.preferences.dataDir;">','<groupbox hidden="true" aria-label="&zotero.preferences.dataDir;">')
  elif k.endswith(('/zotero/zotero.svg','/zotero/z.svg')):

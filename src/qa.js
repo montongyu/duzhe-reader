@@ -94,6 +94,11 @@ window.runDuzheChecks=async()=>{
   alignCards(copies,'x');check(copies[0].x===copies[1].x,'batchAlign');
   render('board');temp.direction='fish';arrange(temp,'fish');activeBoard.draw();
   check(activeBoard.stage.querySelector('path')?.getAttribute('d').includes(' H'),'fishbone');
+  const book=newGrid(),r=await addPaper(book,current());
+  r.cells[book.columns[0].id]={value:'=1+1',refs:[{...source(),page:1}]};
+  r.cells[book.columns[1].id]={value:'12.5'};
+  const bytes=gridWorkbook(book);await IOUtils.write(PathUtils.join(PathUtils.parent(rootPath),'qa.xlsx'),bytes);
+  check(compareValues('2','12')<0&&bytes[0]===80&&bytes[1]===75,'excel');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
