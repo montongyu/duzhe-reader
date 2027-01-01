@@ -36,7 +36,8 @@ assert.ok(csv.includes("'=SUM(1)")&&csv.includes('""y""')&&csv.includes('page 5'
 test(['library'],`
 const label=a=>a.title;
 const items=Array.from({length:20000},(_,id)=>({id,key:'p'+id,attachmentFilename:id%2?'dual language.pdf':'paper.pdf',title:'test',attachmentContentType:'application/pdf',isAttachment:()=>true}));
-assert.equal(items.filter(a=>paperMatch(a,'dual language')).length,10000);
+assert.equal(items.filter(a=>paperSearchText(a).includes('dual language')).length,10000);
+assert.ok(paperSearchText(items[0],'Lee','2026').includes('lee 2026'));
 assert.equal(fileName(items[0]),'test');
 assert.equal(items[0].id,0);
 `);

@@ -77,6 +77,7 @@ function toolbarSettings({add,line,group}){
  const prefs=toolbarPrefs();
  group(T.selectedID==='zotero-pane'?'文库页外观':'阅读页外观',m=>{
   for(const [v,title] of [['text','文字'],['icon','图标'],['both','图标和文字']])m.add(title,()=>{prefs.style=v;updateToolbar();save()},prefs.style===v);
+  m.add('空间不足时只显示图标',()=>{prefs.compact=!prefs.compact;updateToolbar();save()},!!prefs.compact);
   m.add('恢复默认顺序',()=>{prefs.order=Object.keys(modeLabels);updateToolbar();save()});
  });
  line();
@@ -105,18 +106,38 @@ function updateToolbar(){
  for(let i=0;i<nodes.length;i++)if(bar.children[i]!==nodes[i])bar.insertBefore(nodes[i],bar.children[i]);
  for(const b of nodes){
   const id=b.dataset.id,active=mode===id,extra=b.classList.contains('dz-more');
-  b.hidden=!!prefs.hidden.includes(id)||(extra&&!active);
+  b.removeAttribute('data-overflow');b.hidden=!!prefs.hidden.includes(id)||(extra&&!active);
   if(!extra){
    b.setAttribute('aria-pressed',String(active));
+   b.title=[b.getAttribute('aria-label'),keys(id)].filter(Boolean).join('  ');
    b.textContent=prefs.style==='icon'?'':modeLabels[id];b.classList.toggle('has-icon',prefs.style!=='text');
   }
  }
  bar.hidden=!bar.querySelector('button:not([hidden])');
+ const more=$('dz-overflow');more.hidden=true;
+ if(bar.hidden)return;
+ if(prefs.compact&&bar.scrollWidth>bar.clientWidth){
+  for(const b of nodes)if(!b.classList.contains('dz-more')){b.textContent='';b.classList.add('has-icon')}
+ }
+ if(bar.scrollWidth<=bar.clientWidth)return;
+ more.hidden=false;
+ const limit=bar.clientWidth-more.offsetWidth;
+ const end=bar.getBoundingClientRect().left+limit;
+ const cut=nodes.filter(b=>!b.hidden&&b.getBoundingClientRect().right>end);
+ for(const b of cut)for(const x of nodes)if(!x.hidden&&x.dataset.id===b.dataset.id)x.dataset.overflow='true';
+
 }
 function setupToolbar(){
  bar=el('div',null,'dz');bar.id='dz-bar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','阅读布局');
  // Keep the layout menu outside the hideable, horizontally scrolling buttons.
  const slot=el('div',null,'dz');slot.id='dz-layout-slot';
+ const more=icon(slot,'options','更多阅读工具',()=>popupMenu(more,pop=>{
+  const m=menuBuilder(pop);
+  for(const b of bar.querySelectorAll('[data-overflow]:not(.dz-more)')){
+   const id=b.dataset.id;m.add(b.getAttribute('aria-label'),()=>b.click(),mode===id);
+  }
+ }));
+ more.id='dz-overflow';more.hidden=true;more.setAttribute('aria-haspopup','menu');
  const layout=button(slot,'布局',layoutMenu,'阅读布局');
  layout.id='dz-layout-menu';
  layout.setAttribute('aria-label','阅读布局');
@@ -335,7 +356,8 @@ async function boot(){
  split=el('div');split.id='dz-split';box=el('div',null,'dz');box.id='dz-box';deck.after(split,box);
  widthDrag();
  split.ondblclick=()=>{if(mode==='compare'&&state.vertical&&secondary){delete state.compareHeight;box.style.height='calc(50% - 3px)'}else{delete state.width[widthKey()];resize()}save()};
- bar.onwheel=e=>{if(bar.scrollWidth>bar.clientWidth){e.preventDefault();bar.scrollLeft+=e.deltaY||e.deltaX}};
+ let pendingResize=0;
+ window.addEventListener('resize',()=>{cancelAnimationFrame(pendingResize);pendingResize=requestAnimationFrame(updateToolbar)});
  window.addEventListener('resize',resize);
  startReading();
  lastTab=T.selectedID;

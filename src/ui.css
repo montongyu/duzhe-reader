@@ -1,5 +1,5 @@
 #dz-bar{display:flex;flex:0 0 auto;min-width:0;max-width:55vw;align-items:center;gap:2px;padding-inline:5px;background:var(--material-tabbar);overflow-x:auto;scrollbar-width:none;-moz-window-dragging:no-drag}
-#dz-bar[hidden],#dz-bar [hidden]{display:none!important}
+#dz-bar [data-overflow],#dz-bar[hidden],#dz-bar [hidden]{display:none!important}
 #dz-bar button{font:inherit;padding:2px 7px;min-height:24px;border-radius:4px;display:inline-flex;align-items:center}
 #dz-bar button[aria-pressed=true],#dz-bar .dz-more{color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 10%,transparent)}
 #dz-bar button[aria-pressed=true]:has(+.dz-more){border-radius:4px 0 0 4px;padding-inline-end:3px}
@@ -26,7 +26,6 @@
 .dz input{flex:1}
 :is(.dz,.dz-float) textarea{border:0;padding:4px 2px;min-height:50px;width:100%;resize:vertical;background:transparent;user-select:text;cursor:text}
 :is(.dz,.dz-float) :is(button,input,textarea,select):focus-visible{outline:1px solid var(--color-accent);outline-offset:-1px}
-.dz button.dz-pdf{padding-inline-start:28px!important;background-image:url("chrome://zotero/skin/item-type/16/light/attachment-pdf.svg")!important;background-repeat:no-repeat!important;background-position:6px 6px!important}
 .dz .dz-entry{flex-wrap:nowrap;gap:0}
 .dz .dz-entry button.item{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 /* Match the collection tree and item list, including their independent scroll areas. */
@@ -221,3 +220,17 @@
 .dz :is(button,input,select,textarea):disabled{opacity:.5}
 .dz .dz-entry:not(:hover,:focus-within) .dz-icon{opacity:0}
 .dz button.item:focus-visible{background:var(--fill-quarternary)}
+
+#dz-layout-slot .dz-icon{margin-inline-end:2px}
+.dz .dz-tools [aria-pressed=true]{background:var(--fill-quinary);color:var(--blue)}
+.dz-folder-list{flex:none;max-height:38%;overflow:auto;padding:3px;background:var(--wash);border-bottom:var(--material-panedivider);scrollbar-width:thin}
+.dz-folder{flex-wrap:nowrap;gap:0}
+.dz-folder [aria-expanded=false]::before{transform:rotate(-90deg)}
+.dz-folder .dz-icon::before{background-size:11px}
+.dz-papers{padding:4px 7px}
+.dz button.dz-file{min-height:var(--item-height);display:flex;align-items:center;justify-content:flex-start;gap:5px;padding:0 5px;text-align:left;border-radius:5px}
+.dz-folder button.dz-file{flex:1}
+.dz-papers .dz-file:nth-child(even){background:var(--material-stripe)}
+.dz .dz-file:is([aria-pressed=true],[aria-current=true]){background:var(--color-quarternary-on-sidepane)}
+.dz .dz-file:focus-visible{background:var(--blue);color:var(--color-accent-text)}
+.dz-progress{margin-inline-start:auto;color:var(--soft);font-variant-numeric:tabular-nums}
