@@ -19,11 +19,17 @@ function statuses(){return [['later','稍后阅读'],['reading','阅读中'],['d
 let libraryFilter='all',query='',shelfFolder=null;
 async function paperList(p,fn,except,filters=false){
  const sr=toolbar(p),opts=state.shelf??={};
- let tree;
+ let tree,folderButton;
  if(filters){
-  const folders=icon(sr,'folder','文献分类',()=>{
-   tree.hidden=!tree.hidden;folders.setAttribute('aria-pressed',String(!tree.hidden));
+  folderButton=icon(sr,'folder','文献分类',()=>{
+   tree.hidden=!tree.hidden;syncFolder();
   });
+ }
+ function syncFolder(){
+  const folder=shelfFolder&&Z.Collections.get(shelfFolder);
+  folderButton.setAttribute('aria-pressed',String(!tree.hidden||!!folder));
+  folderButton.setAttribute('aria-expanded',String(!tree.hidden));
+  folderButton.title=folder?'文献分类 · '+folder.name:'文献分类';
  }
  const search=searchBox(sr,except?'选择第二篇 PDF':'搜索 PDF',filters?query:'');
  const filter=icon(sr,'filter','筛选与排序',()=>popupMenu(filter,pop=>{
@@ -45,14 +51,20 @@ async function paperList(p,fn,except,filters=false){
   tree=el('div',p,'dz-folder-list');tree.hidden=!shelfFolder;
   const folders=Z.Collections.getByLibrary(Z.Libraries.userLibraryID,true);
   if(!folders.some(c=>c.id===shelfFolder))shelfFolder=null;
-  const folded=new Set();
+  syncFolder();
+  const folded=new Set(),byParent=new Map();
+  for(const c of folders){
+   const id=c.parentID||null;
+   if(!byParent.has(id))byParent.set(id,[]);
+   byParent.get(id).push(c);
+  }
   function branches(){
    tree.replaceChildren();
    function add(c,depth){
     const id=c?.id||null;
     const h=row(tree,'dz-folder');
     h.style.paddingInlineStart=depth*16+'px';
-    const children=folders.filter(v=>(v.parentID||null)===id);
+    const children=byParent.get(id)||[];
     if(children.length){
      const b=icon(h,'chevron-12',folded.has(id)?'展开':'折叠',()=>{
       if(folded.has(id))folded.delete(id);else folded.add(id);branches();
@@ -60,7 +72,7 @@ async function paperList(p,fn,except,filters=false){
      b.setAttribute('aria-expanded',String(!folded.has(id)));
     }else h.style.paddingInlineStart=(depth*16+22)+'px';
     const name=c?.name||'我的文库';
-    const b=button(h,'',()=>{shelfFolder=id;branches();reset()},name,'dz-file');
+    const b=button(h,'',()=>{shelfFolder=id;syncFolder();branches();reset()},name,'dz-file');
     itemGlyph(b,c?'collection':'library');el('span',b,'dz-ws-name',name);
     b.setAttribute('aria-pressed',String(id===shelfFolder));
     if(!folded.has(id))for(const v of children)add(v,depth+1);

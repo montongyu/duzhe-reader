@@ -266,7 +266,7 @@ function stickies(){
   x.firstChild.style.minHeight='28px';
   drag(x.firstChild,(dx,dy)=>{let g=geometry(n.src);if(!g)return;
    d.left=clamp(gx+dx/g.w,0,.96);d.top=clamp(gy+dy/g.h,0,.99);position()
-  },save,e=>{if(d.locked||e.target.closest('button'))return false;let g=geometry(n.src);if(!g)return false;gx=(x.offsetLeft-g.left)/g.w;gy=(x.offsetTop-g.top)/g.h});
+  },save,e=>{if(pin||d.locked||e.target.closest('button'))return false;let g=geometry(n.src);if(!g)return false;gx=(x.offsetLeft-g.left)/g.w;gy=(x.offsetTop-g.top)/g.h});
   const observer=new ResizeObserver(()=>{if(x.isConnected&&x.offsetWidth&&d.width!==x.offsetWidth){d.width=x.offsetWidth;save()}});
   observer.observe(x);cleanup.push(()=>observer.disconnect());
   function position(used=[]){
@@ -303,7 +303,7 @@ async function editNote(p){
  const a=current(),d=docInfo(a),parent=a.parentItem;
  const list=el('div',p,'dz-stack');
  const notes=(await Z.Items.getAll(a.libraryID,false,false)).filter(x=>x.isNote()&&!x.deleted);
- await Z.Items.loadDataTypes(notes,['itemData','note']);
+ await Z.Items.loadDataTypes(notes,['itemData','note','tags','relations']);
  if(!p.isConnected)return;
  const md=state.notes.find(n=>n.markdown&&n.id===d.markdown&&n.src.key===a.key);
  let mdChoices=null;

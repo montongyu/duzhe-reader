@@ -122,7 +122,7 @@ function startReading(){
   activity();
   if(e.isComposing)return;
   if(e.key==='Escape'&&focusMode&&!e.target?.closest?.('textarea,input,[contenteditable=true]')){immersive(false);e.preventDefault();return}
-  if(e.key==='Escape'&&expandedPanel){expandedPanel=false;render();e.preventDefault();return}
+  if(e.key==='Escape'&&expandedPanel&&!e.target?.closest?.('textarea,input,[contenteditable=true]')){expandedPanel=false;render();e.preventDefault();return}
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||e.defaultPrevented||!e.key)return;
   const name=e.key.toUpperCase();
   if(name==='F11'?e.altKey:!e.altKey)return;
