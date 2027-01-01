@@ -66,13 +66,13 @@ function openGrid(){
  const grids=state.grids??=[newGrid()];
  const g=grids.find(t=>t.id===state.grid)||grids[0];
  state.grid=g.id;
- const h=row(p,'dz-tools');
+ const h=toolbar(p);
  choose(h,grids.map(t=>[t.id,t.name]),g.id,id=>{state.grid=id;openGrid()}).style.minWidth='8em';
  const add=icon(h,'plus','添加文献',()=>popupMenu(add,pop=>{
   const m=menuBuilder(pop);
   if(current())m.add('加入当前 PDF',async()=>{await addPaper(g,current());openGrid()});
   m.add('从文库选择…',()=>{
-   p.replaceChildren();const t=row(p,'dz-tools');
+   p.replaceChildren();const t=toolbar(p);
    icon(t,'cross','返回表格',openGrid);
    guard(paperList)(p,async a=>{await addPaper(g,a);openGrid()});
   });
@@ -86,7 +86,7 @@ function openGrid(){
   m.add('导出 Excel…',async()=>{const path=await pick('保存对比表','xlsx',g.name+'.xlsx');if(path)await IOUtils.write(path,gridWorkbook(g),{tmpPath:path+'.'+uid()+'.tmp'})});
   m.add('导出 CSV…',async()=>{const path=await pick('保存对比表','csv',g.name+'.csv');if(path)await IOUtils.writeUTF8(path,gridCSV(g))});
  }));
- const field=input(h,'筛选');field.oninput=draw;
+ const field=searchBox(h,'筛选');field.oninput=draw;
  icon(h,'cross','返回工作区',()=>render('space'));
  const area=el('div',p,'dz-grid');
  function remove(key,index){
@@ -140,7 +140,7 @@ function openGrid(){
      if(current())m.add('引用当前页或选文',()=>{addEvidence(cell,selection()||{src:source()});draw()});
      m.add('从笔记库选择…',async()=>{
       const notes=await noteIndex();if(!p.isConnected)return;
-      p.replaceChildren();const h=row(p,'dz-tools'),q=input(h,'搜索引文');
+      p.replaceChildren();const h=toolbar(p),q=searchBox(h,'搜索引文');
       icon(h,'cross','返回',openGrid);const list=el('div',p,'dz-scroll');
       function show(){
        list.replaceChildren();

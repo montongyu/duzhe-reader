@@ -14,7 +14,7 @@
 #dz-layout-slot #dz-layout-menu:is(:active,[aria-expanded=true]){background:var(--fill-quarternary)}
 #dz-layout-menu:focus-visible{outline:1px solid var(--color-accent);outline-offset:-1px}
 @media(max-width:980px){#dz-bar button{padding-inline:4px}#dz-bar{gap:1px;padding-inline:2px}}
-.dz,#dz-toast,.dz-float{--ink:var(--fill-primary);--soft:var(--fill-secondary);--blue:var(--color-accent);--line:var(--color-border);--wash:var(--material-sidepane);--bg:var(--material-background);color:var(--ink);font:inherit;line-height:1.45;text-align:left;white-space:normal}
+.dz,#dz-toast,.dz-float{--tool-height:41px;--item-height:max(28px,2em);--ink:var(--fill-primary);--soft:var(--fill-secondary);--blue:var(--color-accent);--line:var(--color-border);--wash:var(--material-sidepane);--bg:var(--material-background);color:var(--ink);font:inherit;line-height:1.45;text-align:left;white-space:normal}
 .dz *,.dz-float *{box-sizing:border-box}
 :is(.dz,.dz-float) :is(button,input,select,textarea){font:inherit;color:inherit;letter-spacing:normal;line-height:1.4;min-width:0;margin:0}
 :is(.dz,.dz-float) button{appearance:none;white-space:nowrap;cursor:default;border:none;border-radius:4px;background:transparent;padding:3px 6px;min-height:24px;flex:none}
@@ -31,7 +31,7 @@
 .dz .dz-entry button.item{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 /* Match the collection tree and item list, including their independent scroll areas. */
 .dz-ws-host{container:workspace / inline-size;min-height:0;flex:1;display:flex}
-.dz-workspace{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:41px minmax(0,1fr);flex:1;min-height:0;min-width:0;--tree-width:clamp(150px,40%,200px);--row-height:max(28px,2em);--header-height:max(31px,2.15em)}
+.dz-workspace{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:var(--tool-height) minmax(0,1fr);flex:1;min-height:0;min-width:0;--tree-width:clamp(150px,40%,200px);--row-height:var(--item-height);--header-height:max(31px,2.15em)}
 .dz-ws-nav,.dz-ws-main{display:contents}
 .dz-workspace [hidden],.dz-workspace.searching .dz-ws-tools{display:none!important}
 .dz-ws-tools,.dz-ws-find{grid-area:1/1;flex-wrap:nowrap;padding:0 4px;gap:2px;overflow:hidden}
@@ -74,7 +74,7 @@
 .dz-ws-row:focus .dz-ws-icon{background-image:var(--white)}
 .dz-ws-tree [aria-expanded]:focus::before{fill:currentColor}
 @container workspace (width < 370px){
- .dz-workspace{grid-template-rows:41px fit-content(45%) minmax(0,1fr)}
+ .dz-workspace{grid-template-rows:var(--tool-height) fit-content(45%) minmax(0,1fr)}
  .dz-ws-nav .dz-ws-tools{width:32%;padding:0 3px}
  .dz-ws-main .dz-ws-tools{margin-inline-start:32%;padding:0 4px;gap:1px}
  .dz-ws-tree{width:100%;border-inline-end:0;border-bottom:var(--material-panedivider)}
@@ -89,7 +89,7 @@
 .dz-panel,.dz-stack{min-height:0;min-width:0;flex:1;display:flex;flex-direction:column;position:relative;overflow:hidden}
 .dz-scroll{overflow:auto;min-height:0;flex:1;padding:10px;scrollbar-width:thin}
 .dz-blank{color:var(--soft);text-align:center;margin:18px 12px;line-height:1.8}
-.dz-tools{padding:6px 8px;flex:none;background:var(--material-toolbar);border-block:var(--material-border);flex-wrap:nowrap;font-size:inherit}
+.dz-tools{min-height:var(--tool-height);padding:4px 8px;flex:none;background:var(--material-toolbar);border-bottom:var(--material-border);flex-wrap:nowrap;font-size:inherit}
 .dz-card{position:relative;background:var(--bg);border:var(--material-border);border-radius:5px;padding:7px;margin:0 0 10px;overflow-wrap:anywhere}
 .dz-caption{font-size:inherit;color:var(--soft);margin:5px 0 9px}
 .dz-heading{display:block;font-size:13px;font-weight:600;margin:14px 0 7px;overflow-wrap:anywhere}
@@ -206,3 +206,18 @@
 .dz-node[data-shape=arrow] .body{font-size:44px;text-align:center;color:var(--color-accent)}
 .dz-sketch{position:absolute;inset:0;cursor:crosshair;z-index:11;touch-action:none}
 .dz-guide{position:absolute;inset-block:0;width:1px;background:var(--color-accent);pointer-events:none}
+
+/* Shared controls in the dock use the native toolbar and tree measurements. */
+.dz [hidden],.dz-float [hidden]{display:none!important}
+.dz .dz-tools button.dz-icon{width:28px;height:28px!important}
+.dz .dz-tools :is(select,button){max-width:52%;text-overflow:ellipsis;overflow:hidden}
+.dz .dz-search{min-width:36px;flex:1;flex-wrap:nowrap;border:var(--material-border);background:var(--bg);border-radius:5px;gap:0;padding-inline:6px 2px;min-height:28px}
+.dz-search::before{content:'';flex:none;width:16px;height:16px;background:url("chrome://zotero/skin/16/universal/magnifier.svg") center/contain no-repeat;fill:var(--soft);-moz-context-properties:fill}
+.dz .dz-search:focus-within{box-shadow:inset 0 -2px var(--blue)}
+#dz-box .dz-search input{width:0;flex:1;border:none;background:none;padding:2px 4px;outline:none}
+#dz-box .dz-search .dz-icon{width:22px;height:22px!important}
+.dz .dz-blank{font:inherit;color:var(--fill-secondary);margin:12px;overflow-wrap:anywhere}
+.dz :is(.dz-list,.dz-scroll,.dz-grid,.dz-paper){scrollbar-width:thin}
+.dz :is(button,input,select,textarea):disabled{opacity:.5}
+.dz .dz-entry:not(:hover,:focus-within) .dz-icon{opacity:0}
+.dz button.item:focus-visible{background:var(--fill-quarternary)}

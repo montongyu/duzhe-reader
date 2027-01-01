@@ -18,7 +18,7 @@ async function allPDF(){
 function statuses(){return [['later','稍后阅读'],['reading','阅读中'],['done','已精读'],...(state.statuses||[])]}
 let libraryFilter='all',query='';
 async function paperList(p,fn,except,filters=false){
- const sr=row(p,'dz-tools'),search=input(sr,except?'选择第二篇 PDF':'搜索 PDF',filters?query:'');
+ const sr=toolbar(p),search=searchBox(sr,except?'选择第二篇 PDF':'搜索 PDF',filters?query:'');
  let filter;
  if(filters)filter=choose(sr,[['all','所有文献'],['fav','收藏'],...statuses()],libraryFilter,()=>draw());
  const list=el('div',p,'dz-list');

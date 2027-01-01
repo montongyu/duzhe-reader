@@ -195,9 +195,9 @@ function spaces(p){
   const path=await pick('保存笔记','md','读者笔记.md');if(!path)return;
   const list=await noteIndex();await IOUtils.writeUTF8(path,list.map(n=>'## '+citation(n.src)+'\n\n> '+n.quote+'\n\n'+n.text).join('\n\n'));toast('笔记已导出');
  });
- const find=row(pane,'dz-ws-find'),field=input(find,'搜索笔记、标签或来源');
+ const find=row(pane,'dz-ws-find'),field=searchBox(find,'搜索笔记、标签或来源');
  field.setAttribute('aria-label',field.placeholder);
- icon(find,'cross','关闭搜索',()=>toggleSearch(false));
+ icon(find,'minus','关闭搜索',()=>toggleSearch(false));
  find.hidden=true;
  function toggleSearch(on){
   find.hidden=!on;pane.classList.toggle('searching',on);
@@ -209,9 +209,7 @@ function spaces(p){
  tree.setAttribute('role','navigation');tree.setAttribute('aria-label','工作区');
  function entry(parent,text,glyph,action,title=text){
   const b=button(parent,'',action,title,'dz-ws-row');
-  const img=el('span',b,'dz-ws-icon');
-  const [folder,name]=glyph.includes('/')?glyph.split('/'):['collection-tree',glyph];
-  for(const theme of ['light','dark','white'])img.style.setProperty('--'+theme,'url("chrome://zotero/skin/'+folder+'/16/'+theme+'/'+name+'.svg")');
+  itemGlyph(b,glyph);
   el('span',b,'dz-ws-name',text);
   return b;
  }

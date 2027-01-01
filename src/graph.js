@@ -26,7 +26,7 @@ async function network(){
 async function showGraph(id){
  render('space');
  const panel=box.firstChild;panel.replaceChildren();
- const top=row(panel,'dz-tools'),field=input(top,'搜索文献、笔记或卡片');
+ const top=toolbar(panel),field=searchBox(top,'搜索文献、笔记或卡片');
  icon(top,'cross','关闭关系图',()=>render('space'));
  const area=el('div',panel,'dz-scroll');
  const {nodes,links}=await network();

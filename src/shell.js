@@ -22,6 +22,28 @@ function icon(p,id,title,fn){
  b.style.setProperty('--glyph','url("chrome://zotero/skin/16/universal/'+id+'.svg")');
  return b;
 }
+function toolbar(p){
+ const h=row(p,'dz-tools');h.setAttribute('role','toolbar');return h;
+}
+function searchBox(p,hint,value=''){
+ const wrap=row(p,'dz-search'),field=input(wrap,hint,value);
+ field.setAttribute('aria-label',hint);
+ const clear=icon(wrap,'cross','清空搜索',()=>{
+  field.value='';field.dispatchEvent(new Event('input'));field.focus();
+ });
+ const sync=()=>clear.hidden=!field.value;
+ field.addEventListener('input',sync);sync();
+ field.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.isComposing&&field.value){e.preventDefault();clear.click()}
+ });
+ return field;
+}
+function itemGlyph(parent,glyph){
+ const img=el('span',parent,'dz-ws-icon');
+ const [folder,name]=glyph.includes('/')?glyph.split('/'):['collection-tree',glyph];
+ for(const theme of ['light','dark','white'])img.style.setProperty('--'+theme,'url("chrome://zotero/skin/'+folder+'/16/'+theme+'/'+name+'.svg")');
+ return img;
+}
 function menuBuilder(pop){
  const add=(name,action,check)=>{
   const node=document.createXULElement('menuitem');
