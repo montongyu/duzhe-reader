@@ -14,6 +14,11 @@ function markdownEditor(list,n){
  function append(text){
   rememberNote(n);show(false);t.setRangeText(text,t.selectionStart,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));
  }
+ t.insertCitation=loc=>{
+  if(!t.isConnected||!loc?.src?.key)return;
+  (n.refs??=[]).push(loc.src);
+  append('\n> '+(loc.text||'')+'\n['+n.refs.length+'] '+citation(loc.src)+'\n');
+ };
  function choices(m){
   m.add(out.hidden?'预览':'编辑 Markdown',()=>show(out.hidden));
   m.group('目录',sub=>{
@@ -27,7 +32,7 @@ function markdownEditor(list,n){
   m.group('插入格式',sub=>formatTools(sub,t));
   m.add('引用当前 PDF',()=>{
    const loc=selection()||{src:source(),text:''};
-   (n.refs??=[]).push(loc.src);append('\n> '+loc.text+'\n['+n.refs.length+'] '+citation(loc.src)+'\n');
+   t.insertCitation(loc);
   });
   if(n.refs?.length)m.group('回到引用',sub=>n.refs.forEach((r,i)=>sub.add((i+1)+' · '+citation(r),()=>jump(r))));
   m.add('引用到画布',()=>{insert({note:n.id,src:n.src,text:''});toast('已引用到当前画布')});

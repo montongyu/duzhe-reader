@@ -14,7 +14,7 @@ for(let {id,lang} of R.IconGroupEntry.fromEntries(res.entries)){
  R.IconGroupEntry.replaceIconsForResource(res.entries,id,lang,Data.IconFile.from(ico).icons.map(i=>i.data))
 }
 for(let v of R.VersionInfo.fromEntries(res.entries)){
- for(const lang of v.getAvailableLanguages())v.setStringValues(lang,{ProductName:'读者',FileDescription:'读者 · 本地文献库',OriginalFilename:'Duzhe.exe',InternalName:'Duzhe',CompanyName:'读者',ProductVersion:'2.9.0'})
+ for(const lang of v.getAvailableLanguages())v.setStringValues(lang,{ProductName:'读者',FileDescription:'读者 · 本地文献库',OriginalFilename:'Duzhe.exe',InternalName:'Duzhe',CompanyName:'读者',ProductVersion:'3.0.0'})
  v.outputToResourceEntries(res.entries)
 }
 res.outputResource(pe)

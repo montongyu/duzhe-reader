@@ -1,6 +1,10 @@
-# 读者 2.9.0 · Windows 个人本地版
+# 读者 3.0.0 · Windows 个人本地版
 
-双击桌面的「读者」即可启动项目运行版。也可以运行「读者-安装程序.exe」安装到当前用户的 `%LOCALAPPDATA%\Programs\DuzheReader`。已有同名桌面快捷方式时，安装版会另建「读者（安装版）」。两版共用读者文库，请一次只开一个。项目运行版需要将「读者.exe」和 runtime 放在一起。
+双击新版目录内的「读者.exe」即可启动项目运行版。旧的桌面快捷方式可能仍指向旧版。也可以运行「读者-安装程序.exe」安装到当前用户的 `%LOCALAPPDATA%\Programs\DuzheReader`。已有同名桌面快捷方式时，安装版会另建「读者（安装版）」。两版共用读者文库，请一次只开一个。项目运行版需要将「读者.exe」和 runtime 放在一起。
+
+## 升级前
+
+请先关闭旧版，用原版「文库管理」备份现有读者文库，再启动新版。新版沿用同一独立文库，无需重新迁移。旧的标签和已保存的自定义标题保留在原文库，界面不再自动识别或标记 PDF 语言。切换回旧程序前请先备份新版数据。不要用不同版本同时读写同一文库。
 
 ## 自定义界面
 
@@ -63,7 +67,7 @@ python src/build.py
 python src/package.py
 ```
 
-构建输出位于 work/release，安装程序和工程 ZIP 位于 outputs。执行 node src/tests.cjs 可运行纯逻辑测试。构建完成后，python src/verify_release.py 会在临时目录测试安装、升级与卸载，不注册到 Windows。需要界面回归测试时，安装 reportlab 和 Pillow，运行 `python src/fixtures.py`、`python src/build.py --test`，再启动 `work\trial\读者.exe`。测试会在独立的 DuzheReaderTest07 下创建样例、写入批注并生成 suite.json。测试版仅用于自动测试。不要用测试版管理正式文献。
+构建输出位于 work/release，安装程序和工程 ZIP 位于 outputs。执行 node src/tests.cjs 可运行纯逻辑测试。构建完成后，python src/verify_release.py 会在临时目录测试安装、升级与卸载，不注册到 Windows。需要界面回归测试时，安装 reportlab 和 Pillow，运行 `python src/fixtures.py`、`python src/build.py --test`，再启动 `work\trial\读者.exe`。测试会在独立的 DuzheReaderTest08 下创建样例、写入批注并生成 suite.json。测试版仅用于自动测试。不要用测试版管理正式文献。
 
 本版本基于 Zotero 10.0.12 程序副本和阅读器定制，修改了应用标识、界面、数据隔离、文件导入和启动流程。采用上游预编译 Gecko 运行环境。本机个人版没有数字签名，与 Zotero 官方无隶属关系。上游项目见 [Zotero](https://github.com/zotero/zotero) 和 [Zotero Reader](https://github.com/zotero/reader)。定制代码按 AGPL-3.0 提供，见 COPYING。工程包不含全部上游对应源码、运行环境源码和第三方许可材料，公开分发前需补齐。
 

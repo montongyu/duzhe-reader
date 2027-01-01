@@ -97,7 +97,7 @@ async function integrityReport(){
  }
 }
 async function saveNow(){
- activeBoard?.finishCard();if(editor?.isConnected)editor.saveSync();
+ activeBoard?.draw();if(editor?.isConnected)editor.saveSync();
  await Promise.all([...annotationSaves].map(fn=>fn()));
  await flush();toast('工作区已保存');
 }

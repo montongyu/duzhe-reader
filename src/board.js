@@ -100,9 +100,17 @@ function capture(copy=false){
  function exit(e){if(e.key==='Escape')stop()}
  window.addEventListener('keydown',exit,true);cleanup.push(stop);
  let x,y;
- drag(over,(u,v)=>Object.assign(rect.style,{left:Math.min(x,x+u)+'px',top:Math.min(y,y+v)+'px',width:Math.abs(u)+'px',height:Math.abs(v)+'px'}),guard(()=>{
+ drag(over,(u,v)=>Object.assign(rect.style,{left:Math.min(x,x+u)+'px',top:Math.min(y,y+v)+'px',width:Math.abs(u)+'px',height:Math.abs(v)+'px'}),guard(async()=>{
   if(!over.isConnected)return;let b=rect.getBoundingClientRect();stop();if(b.width<8||b.height<8)return;
-  const found=grab(b,r,fr,copy===true);
+  const viewer=pdf(r)?.pdfViewer,seq=generation;
+  if(!viewer)return;
+  const start=()=>[viewer.container.scrollLeft,viewer.container.scrollTop,viewer.currentScale,viewer.container.clientWidth,viewer.container.clientHeight,r._iframe.getBoundingClientRect().x].join(',');
+  const before=start();let found;
+  for(let tries=0;tries<20;tries++){
+   if(seq!==generation||r!==reader()||before!==start())return toast('页面已移动，请重新框选');
+   found=grab(b,r,fr,copy===true);if(found)break;
+   await later(75);
+  }
   if(copy===true&&found){copyScreenshot(found.image);toast("已复制截图");return}
   if(found)activeBoard?.center(found);
   toast(found?'截图已添加':'请在同一页内框选',!found);
@@ -246,7 +254,7 @@ function canvas(p){
  };
  stage.tabIndex=0;stage.setAttribute('aria-label',b.name);
  stage.onkeydown=e=>{
-  if(e.target!==stage)return;
+  if(e.target!==stage||window.getSelection()?.toString())return;
   const op=e.key==='Delete'?'remove':e.ctrlKey?({c:'copy',v:'paste'})[e.key.toLowerCase()]:null;
   if(op){e.preventDefault();e.stopPropagation();batch(op);return}
   const sel=selected.size===1&&b.nodes.find(n=>selected.has(n.id));
@@ -412,10 +420,13 @@ function canvas(p){
 }
 
 function grab(b,r=reader(),fr=frame(r),raw=false){
+  if(!fr||!r?._iframe)return;
   const out=r._iframe.getBoundingClientRect(),inner=fr.getBoundingClientRect();
-  let app=pdf(r);
+  let app=pdf(r);if(!app?.pdfViewer?._pages)return;
   for(const pg of app.pdfViewer._pages.map((view,index)=>({view,id:index+1}))){
-   let cv=pg.view.canvas||pg.view.div.querySelector("canvas");if(!cv)continue;let cr=cv.getBoundingClientRect();
+   const cv=pg.view.div?.querySelector('canvas')||pg.view.canvas;
+   if(!cv?.isConnected||!cv.width||!cv.height||cv.hidden||pg.view.renderingState===1)continue;
+   const cr=cv.getBoundingClientRect();if(!cr.width||!cr.height)continue;
    let xx=b.x-out.x-inner.x-cr.x,yy=b.y-out.y-inner.y-cr.y;
    if(xx<0||yy<0||xx+b.width>cr.width+2||yy+b.height>cr.height+2)continue;
    let c=el('canvas'),s=cv.width/cr.width;c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);

@@ -23,7 +23,8 @@ async function paperList(p,fn,except,filters=false){
  if(filters)filter=choose(sr,[['all','所有文献'],['fav','收藏'],...statuses()],libraryFilter,()=>draw());
  const list=el('div',p,'dz-list');
  const papers=(await allPDF()).filter(a=>a.key!==except);
- await Z.Items.loadDataTypes([...new Set(papers.map(x=>x.parentItem||x))],['itemData']);
+ if(papers.length)await Z.Items.loadDataTypes([...new Set(papers.flatMap(x=>[x,x.parentItem||x]))],['itemData']);
+ if(!p.isConnected)return;
  papers.sort((a,b)=>(state.docs[b.key]?.last||0)-(state.docs[a.key]?.last||0));
  let count=80;
  function draw(){

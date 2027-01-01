@@ -42,7 +42,7 @@ async function showGraph(id){
    activeBoard.center(item.n);activeBoard.node(item.n)?.classList.add('focused');return;
   }
   if(item.n)(item.n.layout||item.n).fold=false;
-  await jump(item.src);render(item.n?'margin':'');
+  await jump(item.src);if(item.n?.markdown){docInfo(byKey(item.src.key)).markdown=item.n.id;render('editor')}else render(item.n?'margin':'');
  }
  function draw(){
   area.replaceChildren();if(!from)return;

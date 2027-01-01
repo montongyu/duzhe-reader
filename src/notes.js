@@ -32,6 +32,8 @@ function hookSelection(){
   const actions=[['页边笔记','margin'],['便利贴','sticky'],['放入画布','board']];
   const grid=box?.firstChild?.dataset.grid&&gridCitation(data);
   if(grid)actions.push(['加入表格','grid']);
+  const markdown=box?.querySelector('.dz-markdown');
+  if(markdown)actions.push(['插入笔记','markdown']);
   if(editor?.getCurrentInstance())actions.push(['插入笔记','editor']);
   for(const [name,id] of actions){
    const btn=doc.createElement('button');btn.textContent=name;
@@ -39,6 +41,7 @@ function hookSelection(){
    btn.onmouseenter=()=>btn.style.background='var(--fill-quinary,rgba(128,128,128,.14))';
    btn.onmouseleave=()=>btn.style.background='transparent';
    btn.addEventListener('click',guard(async()=>{
+    if(id==='markdown'){markdown?.insertCitation?.(data);return}
     if(id==='grid'){grid.chooseColumn();return}
     if(id!=='editor'&&!(id==='board'&&activeBoard)&&T.selectedID!==r.tabID){T.select(r.tabID);await later(520)}
     if(id==='editor'){editor?.getCurrentInstance()?.insertAnnotations([{...a,attachmentItemID:r.itemID}]);return}
@@ -139,12 +142,17 @@ function card(n,p,sticky=false){
   }
   if(n.it){
    t.readOnly=!!n.it.annotationIsExternal;
-   let dirty=false,timer;
+   let dirty=false,timer,writing=Promise.resolve();
    const commit=async()=>{
     clearTimeout(timer);
-    if(!dirty||t.readOnly||n.it.deleted)return;
-    dirty=false;n.it.annotationComment=t.value;
-    try{await n.it.saveTx()}catch(e){dirty=true;throw e}
+    if(!dirty||t.readOnly||n.it.deleted)return writing;
+    const value=t.value;dirty=false;
+    writing=writing.catch(()=>{}).then(async()=>{
+     if(n.it.deleted)return;
+     n.it.annotationComment=value;
+     try{await n.it.saveTx()}catch(e){dirty=true;throw e}
+    });
+    return writing;
    };
    annotationSaves.add(commit);cleanup.push(()=>annotationSaves.delete(commit));
    const persist=guard(commit);
@@ -182,7 +190,7 @@ function margin(p){
    const show=x.contains(document.activeElement)||isFinite(yy)&&yy>-100&&yy<=pane.clientHeight+80;
    x.hidden=!show;
    if(!show)continue;
-   yy=Math.max(bottom,Number.isFinite(yy)?yy:8);
+   yy=Math.max(bottom,Math.min(pane.clientHeight-x.offsetHeight-8,Number.isFinite(yy)?yy:8));
    x.style.top=Math.round(yy)+'px';bottom=yy+x.offsetHeight+9;
    if(n.src.rect&&(x.matches(':hover')||x.contains(document.activeElement)||highlight&&highlight===n.src.ann)){
     const g=geometry(n.src),b=x.getBoundingClientRect();

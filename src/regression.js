@@ -1,6 +1,6 @@
 window.dzErrors=[];
 window.addEventListener('load',async()=>{
- const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest07");
+ const root=PathUtils.join(Services.env.get("LOCALAPPDATA"),"DuzheReaderTest08");
  const put=o=>IOUtils.writeUTF8(root+'\\suite.json',JSON.stringify({...o,errors:dzErrors},null,2));
  let res={},D;
  const delay=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -173,7 +173,16 @@ window.addEventListener('load',async()=>{
  let popup;
  Zotero.Reader._dispatchEvent({type:'renderTextSelectionPopup',reader:r,doc:r._iframeWindow.wrappedJSObject.document,params:{annotation:{text:'Boundary detail',position:{pageIndex:0,rects:[[48,649,131,665]]}}},append:n=>popup=n});
  res.popup=popup?.children.length;
- let cv=pdf(r).pdfViewer.getPageView(0).div.querySelector('canvas'),cr=cv.getBoundingClientRect();
+ let cv;
+ for(let attempt=0;attempt<100;attempt++){
+  const view=viewer.getPageView(0);
+  cv=view?.div.querySelector('canvas')||view?.canvas;
+  if(cv?.isConnected&&cv.width&&cv.getBoundingClientRect().width&&!cv.hidden&&view.renderingState!==1)break;
+  if(attempt%10===0){viewer.container.scrollTop=0;viewer.update()}
+  cv=null;await delay(100);
+ }
+ if(!cv)throw Error('PDF canvas did not become ready after zoom');
+ const cr=cv.getBoundingClientRect();
  let fr=r._iframeWindow.wrappedJSObject.document.querySelector('iframe').getBoundingClientRect(),out=r._iframe.getBoundingClientRect();
  let shot=D.grab({x:cr.x+fr.x+out.x+15,y:cr.y+fr.y+out.y+15,width:125,height:100},r);
  res.shot=shot?.image?.length;
@@ -193,7 +202,12 @@ window.addEventListener('load',async()=>{
  D.render('');Zotero_Tabs.select('zotero-pane');await delay(650);
  const sampleTabs=Zotero_Tabs._tabs.filter(t=>[a.id,second.id].includes(t.data?.itemID)).map(t=>t.id);
  if(sampleTabs.length)Zotero_Tabs.close(sampleTabs);
- await delay(650);res.noReader=await libraryMatrix();res.complete=true;
+ await delay(650);res.noReader=await libraryMatrix();for(const name of ['offline','cleanShelf','manualPair','cleanBoard','noCompareHeader','hideBoard','persist','showAll','manualSync','scrollSync','zoomSync','shot','drag','undo']){
+  if(!res[name])throw Error('Regression: '+name);
+ }
+ if(res.origins[0].some((value,i)=>Math.abs(value-res.origins[1][i])>1))throw Error('misaligned papers');
+ if(dzErrors.length)throw Error('unhandled test errors');
+ res.complete=true;
  D.render('sticky');await delay(650);res.last=sizes();await put(res);
  let busy=false;
  setInterval(async()=>{

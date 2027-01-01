@@ -61,6 +61,7 @@ function startReading(){
  function keydown(e){
   activity();
   if(e.key==='Escape'&&focusMode){immersive(false);e.preventDefault();return}
+  if(e.key==='Escape'&&expandedPanel){expandedPanel=false;render();e.preventDefault();return}
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||e.defaultPrevented||!e.key)return;
   const name=e.key.toUpperCase();
   if(name==='F11'?e.altKey:!e.altKey)return;
@@ -78,7 +79,7 @@ function startReading(){
  const timer=setInterval(()=>{
   if(!current()){if(focusMode)immersive(false);return}
   for(const r of [reader(),secondary].filter(Boolean)){paintPaper(r);watch(frame(r)?.contentWindow)}
-  if(!pdf()?.pagesCount)return;
+  if(!pdf()?.pagesCount||expandedPanel||mode==='board'&&state.full)return;
   trackPage();
   if(!document.hasFocus()||Date.now()-lastActivity>120000)return;
   const d=docInfo();d.seconds=(d.seconds||0)+1;

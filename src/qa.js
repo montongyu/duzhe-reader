@@ -82,6 +82,8 @@ window.runDuzheChecks=async()=>{
   const mdInput=box.querySelector('.dz-markdown');check(mdInput&&mdInput.value===md.text,'mdOpen');
   mdInput.value='changed';mdInput.dispatchEvent(new Event('input'));
   check(md.versions.length===1&&cardBody({note:md.id})==='changed','mdLink');
+  mdInput.insertCitation({text:'original quote',src:source()});
+  check(md.refs.length===1&&md.text.includes('original quote'),'mdCitation');
   state.notes.pop();delete docInfo().markdown;render('');
   const previous=paperLayout();
   dropPanel('editor',10,220);dropPanel('board',10,220);

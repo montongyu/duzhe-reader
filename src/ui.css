@@ -44,7 +44,7 @@
 .dz-paper{position:absolute;inset:0;overflow:auto;padding:7px;background:var(--wash);scrollbar-width:thin}
 .dz-side{position:absolute;left:8px;right:8px;border-left:3px solid #ebac40}
 .dz-side small,.dz-float small{display:block;color:var(--soft);max-height:65px;overflow:auto;margin:3px 0 7px;white-space:pre-wrap;user-select:text}
-.dz-side img,.dz-node img{max-width:100%;max-height:146px;object-fit:contain;display:block;margin:4px auto}
+.dz-side img,.dz-float img,.dz-node img{max-width:100%;max-height:146px;object-fit:contain;display:block;margin:4px auto}
 .dz-float{position:fixed;z-index:550;box-sizing:border-box;color:#272c35;box-shadow:0 1px 4px #0002;border:var(--material-border);border-radius:4px;padding:6px 9px;min-width:165px;max-width:460px;pointer-events:auto;resize:horizontal;overflow:auto;max-height:70vh}
 .dz-float textarea{color:#282629;background:transparent;border:0}
 .dz-float .dz-row{cursor:move;--soft:#474747}
