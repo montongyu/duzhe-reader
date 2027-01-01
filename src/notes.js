@@ -73,6 +73,7 @@ function addNote(provided,kind){
  const sel=provided?.src?provided:selection(),src=sel?.src||source(),g=geometry(src);
  if(!sel&&g)src.fy=clamp((window.innerHeight*.4-g.top)/g.h,.05,.92);
  const n={id:uid(),text:'',quote:sel?.text||'',src,color:'#ffce55',created:Date.now()};
+ if(kind==='sticky'||mode==='sticky'){state.muteStickies=false;state.pinStickies=false}
  state.notes.push(n);render(kind||(mode==='sticky'?'sticky':'margin'));
  setTimeout(()=>$(n.id)?.querySelector('textarea')?.focus(),100);return n;
 }
@@ -103,10 +104,11 @@ function card(n,p,sticky=false){
    const clear=()=>mark.remove();setTimeout(clear,1350);x.onmouseleave=clear;
   }
  }
- const h=row(x),safeColor=c=>/^#[\da-f]{6}$/i.test(c)?c:'#ffce55';
+ x.classList.toggle('folded',!!d.fold);
+ const h=row(x,'dz-note-actions'),safeColor=c=>/^#[\da-f]{6}$/i.test(c)?c:'#ffce55';
  let paint=()=>{
   const c=safeColor(d.tint||n.color);
-  if(sticky)x.style.background='color-mix(in srgb,'+c+' 30%,white)';
+  if(sticky)x.style.background='color-mix(in srgb,'+c+' 20%,white)';
   else x.style.borderLeftColor=c;
  };paint();
  if(sticky)el('span',h,'dz-handle','⠿').title='拖动贴纸';
@@ -121,6 +123,17 @@ function card(n,p,sticky=false){
   if(n.quote)el('small',x,'',n.quote);
   if(n.it?.annotationType==='image')Z.Annotations.toJSON(n.it).then(a=>{if(x.isConnected&&a.image)el('img',x).src=a.image}).catch(report);
   let t=input(x,'写下想法…',n.text,true);
+  t.setAttribute('aria-label','第 '+(n.src.page+1)+' 页笔记');
+  if(!sticky){
+   t.rows=1;
+   const grow=()=>{
+    if(!t.offsetWidth)return;
+    t.style.height='auto';t.style.height=Math.min(260,t.scrollHeight+2)+'px';
+   };
+   let width=0;
+   const watch=new ResizeObserver(()=>{if(t.offsetWidth!==width){width=t.offsetWidth;grow()}});
+   watch.observe(t);cleanup.push(()=>watch.disconnect());t.addEventListener('input',grow);
+  }
   const preview=el('div',x,'dz-preview');
   function previewText(){
    const show=!!n.text&&/[*_$|]|\x60/.test(n.text);
@@ -135,6 +148,10 @@ function card(n,p,sticky=false){
   if(d.tags)el('small',x,'dz-tags',d.tags);
   noteDisplay(null,n,t);
   const more=icon(h,'options','笔记选项',()=>popupMenu(more,pop=>noteTools(menuBuilder(pop),n,t)));
+  x.oncontextmenu=e=>{
+   if(e.target.closest('textarea')||window.getSelection()?.toString())return;
+   popupMenu(x,pop=>noteTools(menuBuilder(pop),n,t),e);
+  };
   if(sticky&&d.height)t.style.height=d.height+'px';
   if(sticky){
    const sizing=new ResizeObserver(()=>{if(t.clientHeight&&d.height!==t.offsetHeight){d.height=t.offsetHeight;save()}});
@@ -167,7 +184,28 @@ function margin(p){
  const list=entries(a).filter(n=>!n.markdown),cards=list.map(n=>[card(n,pane),n]);
  pane.oncontextmenu=e=>{if(e.target===pane)popupMenu(pane,pop=>menuBuilder(pop).add('新建页边笔记',()=>addNote()),e)};
  const signature=ns=>JSON.stringify(ns.map(n=>[n.id,n.it?n.text:'',n.quote,n.color,n.src.rect]));
- let fingerprint=signature(list),highlight;
+ let fingerprint=signature(list),highlight,hovered;
+ const surface=frame()?.contentWindow;
+ function mark(target){
+  if(hovered===target)return;
+  hovered?.classList.remove('dz-linked-hover');hovered=target;
+  hovered?.classList.add('dz-linked-hover');
+ }
+ if(surface){
+  listen(surface,'pointermove',e=>{
+   const node=e.target.closest?.('.page');
+   if(!node){mark(null);return}
+   const index=Number(node.dataset.pageNumber)-1;
+   const pg=pdf()?.pdfViewer?.getPageView(index);if(!pg)return;
+   const bounds=node.getBoundingClientRect();
+   const [x,y]=pg.viewport.convertToPdfPoint(e.clientX-bounds.left,e.clientY-bounds.top);
+   const hit=cards.find(([card,n])=>!card.hidden&&n.src.page===index&&n.src.rect&&
+    x>=n.src.rect[0]&&x<=n.src.rect[2]&&y>=n.src.rect[1]&&y<=n.src.rect[3]);
+   mark(hit?.[0]);
+  },true);
+  listen(surface,'pointerout',e=>{if(!e.relatedTarget)mark(null)},true);
+  listen(surface,'scroll',()=>mark(null),true);
+ }
  const connector=el('div',document.documentElement,'dz-connector');connector.hidden=true;
  cleanup.push(()=>connector.remove());
  let i=0;
@@ -191,8 +229,9 @@ function margin(p){
    x.hidden=!show;
    if(!show)continue;
    yy=Math.max(bottom,Math.min(pane.clientHeight-x.offsetHeight-8,Number.isFinite(yy)?yy:8));
+   x.classList.toggle('below',yy-pane.scrollTop<31);
    x.style.top=Math.round(yy)+'px';bottom=yy+x.offsetHeight+9;
-   if(n.src.rect&&(x.matches(':hover')||x.contains(document.activeElement)||highlight&&highlight===n.src.ann)){
+   if(n.src.rect&&(x===hovered||x.matches(':hover')||x.contains(document.activeElement)||highlight&&highlight===n.src.ann)){
     const g=geometry(n.src),b=x.getBoundingClientRect();
     const pg=pdf()?.pdfViewer.getPageView(n.src.page);if(!g||!pg)continue;
     const a=pg.viewport.convertToViewportPoint(n.src.rect[2],n.src.rect[3]);
@@ -209,8 +248,18 @@ function stickies(){
  box.style.display='none';split.style.display='none';
  const layer=el('div',document.documentElement,'dz-layer');
  const notes=entries().filter(n=>!n.markdown),item=current();
+ if(state.muteStickies){cleanup.push(()=>layer.remove());return}
  const cards=notes.filter(n=>!(n.layout||n).hidden).sort((a,b)=>Number((b.layout||b).top!==undefined)-Number((a.layout||a).top!==undefined)).map((n,i)=>{
   let d=n.layout||n,x=card(n,layer,true);
+  const pin=state.pinStickies?icon(layer,'annotate-note','展开贴纸',()=>{x.classList.remove('pinned');x.querySelector('textarea')?.focus()}):null;
+  if(pin){
+   pin.classList.add('dz-pin');pin.hidden=true;
+   pin.title=n.text||n.quote||'展开贴纸';pin.style.background=x.style.background;
+   x.classList.add('pinned');
+   pin.onmouseenter=()=>x.classList.remove('pinned');
+   const collapse=()=>setTimeout(()=>{if(!x.matches(':hover,:focus-within')&&!pin.matches(':hover'))x.classList.add('pinned')},190);
+   x.onmouseleave=collapse;pin.onmouseleave=collapse;x.addEventListener('focusout',collapse);
+  }
   x.style.width=(d.width||246)+'px';
   x.style.opacity=(d.opacity||100)/100;
   let gx,gy;
@@ -221,14 +270,22 @@ function stickies(){
   const observer=new ResizeObserver(()=>{if(x.isConnected&&x.offsetWidth&&d.width!==x.offsetWidth){d.width=x.offsetWidth;save()}});
   observer.observe(x);cleanup.push(()=>observer.disconnect());
   function position(used=[]){
-   let g=geometry(n.src);if(!g){x.hidden=true;return}
+   let g=geometry(n.src);if(!g){x.hidden=true;if(pin)pin.hidden=true;return}
    let y=d.top===undefined?g.anchor:g.top+g.h*d.top;
 
    x.hidden=!x.contains(document.activeElement)&&(y<65||y>window.innerHeight-24);
+   if(pin){
+    pin.hidden=x.hidden||!x.classList.contains('pinned');
+    if(!pin.hidden){
+     const [left,top]=avoidOverlap(clamp(g.left+g.w-32,6,window.innerWidth-34),y,26,26,used,window.innerWidth,window.innerHeight);
+     pin.style.left=left+'px';pin.style.top=top+'px';used.push(pin.getBoundingClientRect());return;
+    }
+   }
    if(x.hidden)return;
    let left=clamp(g.left+g.w*(d.left??.6),0,window.innerWidth-x.offsetWidth-12);
+   if(pin){left=clamp(parseFloat(pin.style.left)-x.offsetWidth+26,5,window.innerWidth-x.offsetWidth-6);y=parseFloat(pin.style.top)}
    y=clamp(y,76,Math.max(76,window.innerHeight-x.offsetHeight-6));
-   if(d.top===undefined)[left,y]=avoidOverlap(left,y,x.offsetWidth,x.offsetHeight,used,window.innerWidth,window.innerHeight);
+   if(!pin&&d.top===undefined)[left,y]=avoidOverlap(left,y,x.offsetWidth,x.offsetHeight,used,window.innerWidth,window.innerHeight);
    x.style.left=Math.round(left)+'px';x.style.top=Math.round(y)+'px';
    used.push(x.getBoundingClientRect());
   }
@@ -311,7 +368,9 @@ function noteDisplay(m,n,t){
 }
 function stickyChoices(m){
  const all=entries();
- m.add('显示全部贴纸',()=>{for(const n of all)delete (n.layout||n).hidden;render()});
+ m.add('折叠为页边图标',()=>{state.pinStickies=!state.pinStickies;render()},!!state.pinStickies);
+ m.add('暂时隐藏贴纸',()=>{state.muteStickies=!state.muteStickies;render()},!!state.muteStickies);
+ m.add('显示全部贴纸',()=>{state.muteStickies=false;state.pinStickies=false;for(const n of all)delete (n.layout||n).hidden;render()});
  m.add('自动整理位置',()=>{for(const n of all){const d=n.layout||n;if(!d.locked){delete d.top;delete d.left}}render()});
 }
 function avoidOverlap(x,y,w,h,used,W,H){

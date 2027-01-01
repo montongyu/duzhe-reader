@@ -234,3 +234,18 @@
 .dz .dz-file:is([aria-pressed=true],[aria-current=true]){background:var(--color-quarternary-on-sidepane)}
 .dz .dz-file:focus-visible{background:var(--blue);color:var(--color-accent-text)}
 .dz-progress{margin-inline-start:auto;color:var(--soft);font-variant-numeric:tabular-nums}
+
+.dz .dz-side{padding:7px 10px;border-left-width:2px;overflow:visible}
+.dz .dz-side small{font:inherit;color:var(--soft);margin:0 0 4px;scrollbar-width:thin}
+.dz .dz-side textarea,.dz-float textarea{resize:none;min-height:26px;scrollbar-width:thin}
+.dz .dz-side textarea{display:block;padding:1px 0;line-height:1.55}
+.dz-side:not(.folded) .dz-note-actions{position:absolute;inset:auto 0 100% auto;min-width:min(100%,190px);padding:1px 2px;background:var(--bg);border:var(--material-border);border-radius:5px;z-index:2}
+.dz-side.below:not(.folded) .dz-note-actions{top:100%;bottom:auto}
+.dz-side:not(.folded,:hover,:focus-within) .dz-note-actions,.dz-float:not(.folded,:hover,:focus-within) .dz-note-actions{opacity:0;pointer-events:none}
+.dz-side:is(:hover,:focus-within){z-index:2}
+.dz-side.dz-linked-hover{outline:1px solid var(--color-accent)}
+.dz-float:not(:hover,:focus-within){resize:none}
+.dz-float:is(:hover,:focus-within) textarea{resize:vertical}
+.dz-float.pinned{display:none}
+.dz-layer button.dz-pin{position:fixed;pointer-events:auto;width:26px;height:26px!important;box-shadow:0 1px 3px #0002;color:#454545;border:1px solid #0002}
+.dz-layer:has(.dz-pin) .dz-float{z-index:552}
