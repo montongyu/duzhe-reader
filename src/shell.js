@@ -215,6 +215,9 @@ function width(){
  const pct=preferred||({shelf:31,picker:31,margin:27,editor:34,space:30}[key]||48);
  const min=Math.min(255,Math.floor(available*.45));
  const keep=library&&available>=575+min&&!preferred?575:library?375:350;
+ if(key==='space'&&!preferred&&available-keep>=370){
+  return Math.min(available-keep,Math.max(410,Math.round(available*pct/100)));
+ }
  return clamp(Math.round(available*pct/100),min,Math.max(min,available-keep));
 }
 function resize(){

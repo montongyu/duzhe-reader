@@ -84,6 +84,37 @@ window.runDuzheChecks=async()=>{
   check(md.versions.length===1&&cardBody({note:md.id})==='changed','mdLink');
   mdInput.insertCitation({text:'original quote',src:source()});
   check(md.refs.length===1&&md.text.includes('original quote'),'mdCitation');
+  render('space');
+  const ws=box.querySelector('.dz-workspace'),get=s=>ws.querySelector(s);
+  for(let i=0;i<60&&get('[aria-busy]');i++)await later(50);
+  check(!!get('[data-note="'+md.id+'"]')&&get('.dz-ws-find').hidden,'workspaceIndex');
+  const host=ws.parentElement;
+  for(const w of [255,578]){
+   host.style.cssText='width:'+w+'px;flex:none;height:400px';
+   const tree=get('.dz-ws-tree').getBoundingClientRect(),list=get('.dz-ws-list').getBoundingClientRect();
+   check((w<370?tree.bottom<=list.top:tree.right<=list.left)&&list.height>60&&list.width>150&&
+    Array.from(ws.querySelectorAll('.dz-ws-tools')).every(t=>t.scrollWidth<=t.clientWidth),'workspaceWidth'+w);
+  }
+  host.removeAttribute('style');
+  const toggle=get('.dz-ws-toggle');
+  toggle.click();check(get('.dz-ws-kinds').hidden&&get('[data-filter="all"]').offsetHeight,'workspaceFilterCollapse');
+  toggle.click();
+  get('[data-filter="annotation"]').click();
+  check(!get('[data-note="'+md.id+'"]')&&!!get('[data-note^="a-"]'),'workspaceAnnotations');
+  get('[data-filter="markdown"]').click();
+  get('[aria-label="搜索笔记"]').click();
+  const find=get('input');
+  find.value='no-such-phrase-46715';find.dispatchEvent(new Event('input'));
+  check(!get('[data-note]')&&!!get('.dz-blank'),'workspaceEmpty');
+  find.value='original quote';find.dispatchEvent(new Event('input'));
+  check(!!get('[data-note="'+md.id+'"]'),'workspaceSearch');
+  get('[aria-label="关闭搜索"]').click();
+  get('.dz-ws-header').click();check(get('.dz-ws-header').dataset.sort==='1','workspaceSort');
+  get('[aria-expanded]').click();check(!!get('[aria-expanded="false"]'),'workspaceCollapse');
+  get('[aria-expanded]').click();
+  get('[data-note="'+md.id+'"]').click();
+  for(let i=0;i<60&&!box.querySelector('.dz-markdown');i++)await later(50);
+  check(box.querySelector('.dz-markdown')?.value===md.text,'workspaceJump');
   state.notes.pop();delete docInfo().markdown;render('');
   const previous=paperLayout();
   dropPanel('editor',10,220);dropPanel('board',10,220);

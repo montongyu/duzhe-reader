@@ -165,41 +165,141 @@ async function restore(entry){
  if(board().id===entry.board)Object.assign(board(),entry.viewport);else{state.board=board().id;missing++}
  render(entry.layout||'');toast('已恢复「'+entry.name+'」'+(missing?'，有 '+missing+' 份附件不可用':''));
 }
+function spaceNoteTitle(n){
+ const line=n.text?.trim().split(/\r?\n/,1)[0].replace(/^#{1,6}\s+/,'').trim();
+ return line||n.quote?.trim()||citation(n.src)||'未命名笔记';
+}
 function spaces(p){
- const s=el('div',p,'dz-scroll');let h=row(s);
- el('b',h,'dz-grow','工作区');
- icon(h,'input-dual','论文对比表',openGrid);
- icon(h,'related','关联与反向引用',()=>showGraph());
- icon(h,'plus','保存当前布局',()=>{let name=prompt('工作区名称',modeLabels[state.previous]||'文献精读');if(name){saveSpace(name);render()}});
- for(const a of state.spaces){
-  let t=row(s,'dz-entry');
-  button(t,a.name,()=>restore(a),'恢复工作区 · '+(modeLabels[a.layout]||'单栏'),'item');
-  icon(t,'trash','删除工作区',()=>{if(confirm('仅移除此布局？文献和笔记都会保留。')){state.spaces=state.spaces.filter(t=>t!==a);render()}});
+ const pane=el('div',el('div',p,'dz-ws-host'),'dz-workspace');
+ const nav=el('div',pane,'dz-ws-nav'),main=el('div',pane,'dz-ws-main');
+ const left=row(nav,'dz-ws-tools'),right=row(main,'dz-ws-tools');
+ function tool(parent,id,title,action,size=20){
+  const b=icon(parent,id,title,action);
+  b.style.setProperty('--glyph','url("chrome://zotero/skin/'+size+'/universal/'+id+'.svg")');
+  return b;
  }
- const tools=row(s,'dz-index');el('b',tools,'dz-grow','笔记库');
- const trash=icon(tools,'trash','恢复已删除笔记',()=>popupMenu(trash,pop=>{
+ tool(left,'add-collection','保存当前布局',()=>{
+  const a=saveSpace(prompt('工作区名称',modeLabels[state.previous]||'文献精读'));
+  if(a){expand(true);showLayouts();tree.scrollTop=0}
+ });
+ const search=tool(left,'magnifier','搜索笔记',()=>toggleSearch(true));
+ tool(right,'input-dual','论文对比表',openGrid,16);
+ tool(right,'related','关联与反向引用',()=>showGraph(),16);
+ const folders=tool(right,'folder-open','文库操作',()=>popupMenu(folders,pop=>{
   const m=menuBuilder(pop);
-  if(!state.noteTrash?.length)m.add('回收站为空',()=>{}).disabled=true;
-  for(const n of state.noteTrash||[])m.add('恢复 · '+(n.text||n.quote||citation(n.src)).slice(0,48),()=>{recoverNote(n);render()});
+  m.add('从 Zotero 文库副本导入…',importPanel);
+  m.add('打开文库目录',()=>Z.File.reveal(PathUtils.join(rootPath,'zotero.sqlite')));
  }));
- const field=input(s,'按笔记内容或标签筛选');field.style.width='100%';
- const section=el('div',s);let limit=100,indexed=state.notes;noteIndex().then(a=>{indexed=a;if(s.isConnected)draw()}).catch(report);
- function draw(){
-  section.replaceChildren();
-  let count=0;
-  for(const n of indexed.slice().reverse()){
-   const t=[(n.layout||n).tags,n.text,n.quote,citation(n.src)].filter(Boolean).join(' · ');
-   if(!t.toLowerCase().includes(field.value.toLowerCase()))continue;
-   if(++count>limit){button(section,'加载更多',()=>{limit+=100;draw()});break}
-   button(section,t.slice(0,140),async()=>{await jump(n.src);if(n.markdown){docInfo(byKey(n.src.key)).markdown=n.id;render('editor')}else render('margin')},t,'item');
-  }
- }
- field.oninput=draw;draw();
- icon(tools,'export','导出页边笔记',async()=>{
+ folders.setAttribute('aria-haspopup','menu');
+ const exp=tool(right,'export','导出全部笔记为 Markdown',async()=>{
   const path=await pick('保存笔记','md','读者笔记.md');if(!path)return;
   const list=await noteIndex();await IOUtils.writeUTF8(path,list.map(n=>'## '+citation(n.src)+'\n\n> '+n.quote+'\n\n'+n.text).join('\n\n'));toast('笔记已导出');
  });
- icon(h,'folder','从 Zotero 文库副本导入',importPanel);
- icon(h,'folder-open','打开文库目录',()=>Z.File.reveal(PathUtils.join(rootPath,'zotero.sqlite')));
+ const find=row(pane,'dz-ws-find'),field=input(find,'搜索笔记、标签或来源');
+ field.setAttribute('aria-label',field.placeholder);
+ icon(find,'cross','关闭搜索',()=>toggleSearch(false));
+ find.hidden=true;
+ function toggleSearch(on){
+  find.hidden=!on;pane.classList.toggle('searching',on);
+  if(on)field.focus();
+  else{field.value='';search.focus();filter()}
+ }
+ field.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.isComposing){e.preventDefault();toggleSearch(false)}});
+ const tree=el('div',nav,'dz-ws-tree');
+ tree.setAttribute('role','navigation');tree.setAttribute('aria-label','工作区');
+ function entry(parent,text,glyph,action,title=text){
+  const b=button(parent,'',action,title,'dz-ws-row');
+  const img=el('span',b,'dz-ws-icon');
+  const [folder,name]=glyph.includes('/')?glyph.split('/'):['collection-tree',glyph];
+  for(const theme of ['light','dark','white'])img.style.setProperty('--'+theme,'url("chrome://zotero/skin/'+folder+'/16/'+theme+'/'+name+'.svg")');
+  el('span',b,'dz-ws-name',text);
+  return b;
+ }
+ const home=entry(tree,'工作区','library',()=>expand(branch.hidden));
+ const branch=el('div',tree),layouts=el('div',branch);
+ function expand(open){branch.hidden=!open;home.setAttribute('aria-expanded',String(open))}
+ expand(true);
+ function showLayouts(){
+  layouts.replaceChildren();
+  for(const a of state.spaces){
+   const line=row(layouts,'dz-ws-layout');
+   const b=entry(line,a.name,'collection',()=>restore(a),a.name+' · 恢复'+(modeLabels[a.layout]||'单栏')+'布局');
+   function remove(){
+    if(!confirm('移除工作区「'+a.name+'」？文献和笔记都会保留。'))return;
+    state.spaces=state.spaces.filter(t=>t!==a);save();showLayouts();
+   }
+   icon(line,'trash','删除工作区',remove);
+   b.oncontextmenu=e=>popupMenu(b,pop=>{
+    const m=menuBuilder(pop);m.add('恢复工作区',()=>restore(a));m.add('删除工作区…',remove);
+   },e);
+  }
+ }
+ showLayouts();
+ let group='all',limit=100,notes=[],sort=0;
+ const filters=new Map();
+ const book=row(branch,'dz-ws-book'),kinds=el('div',branch,'dz-ws-kinds');
+ const toggle=button(book,'',()=>{
+  kinds.hidden=!kinds.hidden;
+  toggle.setAttribute('aria-expanded',String(!kinds.hidden));
+  toggle.title=kinds.hidden?'展开笔记库':'折叠笔记库';
+ },'折叠笔记库','dz-ws-toggle');
+ toggle.setAttribute('aria-expanded','true');
+ for(const [id,label,glyph,parent] of [
+  ['all','笔记库','item-type/note',book],
+  ['markdown','Markdown','collection',kinds],
+  ['margin','页边笔记','collection',kinds],
+  ['annotation','PDF 批注','collection',kinds],
+  ['trash','回收站',state.noteTrash?.length?'trash-full':'trash',branch]
+ ]){
+  const b=entry(parent,label,glyph,()=>{group=id;filter()});
+  b.dataset.filter=id;filters.set(id,b);
+ }
+ const header=button(main,'标题',()=>{sort=sort===1?-1:1;header.dataset.sort=sort;filter()},'按标题排序','dz-ws-header');
+ const list=el('div',main,'dz-ws-list');
+ list.setAttribute('aria-label','笔记列表');
+ function filter(){
+  for(const [id,b] of filters)b.setAttribute('aria-pressed',String(id===group));
+  exp.disabled=group==='trash';
+  limit=100;list.scrollTop=0;draw();
+ }
+ async function open(n){
+  if(group==='trash'){
+   if(confirm('恢复笔记「'+spaceNoteTitle(n).slice(0,60)+'」？')){recoverNote(n);render('space')}
+   return;
+  }
+  await jump(n.src);
+  if(current()?.key!==n.src.key)return;
+  if(n.markdown){docInfo().markdown=n.id;render('editor')}else render('margin');
+ }
+ function draw(){
+  list.replaceChildren();
+  const query=field.value.trim().toLowerCase();
+  const items=group==='trash'?[...(state.noteTrash||[])]:notes.filter(n=>group==='all'||group===(n.markdown?'markdown':n.it?'annotation':'margin'));
+  if(sort)items.sort((a,b)=>sort*spaceNoteTitle(a).localeCompare(spaceNoteTitle(b),'zh',{numeric:true}));
+  let count=0;
+  for(const n of items){
+   const text=[(n.layout||n).tags,n.text,n.quote,citation(n.src)].filter(Boolean).join(' · ');
+   if(query&&!text.toLowerCase().includes(query))continue;
+   if(++count>limit){button(list,'加载更多',()=>{limit+=100;draw()});break}
+   const b=entry(list,spaceNoteTitle(n),n.it?'item-type/attachment-pdf':'item-type/note',()=>open(n),(group==='trash'?'恢复 · ':'')+text);
+   b.dataset.note=n.id;
+  }
+  if(!count&&!list.hasAttribute('aria-busy'))el('div',list,'dz-blank',query?'没有匹配的笔记':group==='trash'?'回收站为空':'暂无笔记');
+ }
+ for(const area of [tree,list])area.onkeydown=e=>{
+  if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+  const rows=Array.from(area.querySelectorAll('.dz-ws-row')).filter(b=>b.offsetHeight);
+  const i=rows.indexOf(e.target);if(i<0)return;
+  e.preventDefault();e.stopPropagation();
+  rows[e.key==='Home'?0:e.key==='End'?rows.length-1:clamp(i+(e.key==='ArrowUp'?-1:1),0,rows.length-1)].focus();
+ };
+ field.oninput=filter;
+ list.setAttribute('aria-busy','true');filter();
+ noteIndex().then(a=>{
+  if(!pane.isConnected)return;
+  notes=a.reverse();list.removeAttribute('aria-busy');draw();
+ }).catch(e=>{
+  if(!pane.isConnected)return;
+  notes=[...state.notes].reverse();list.removeAttribute('aria-busy');draw();report(e);
+ });
 }
-
