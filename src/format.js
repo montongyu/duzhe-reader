@@ -11,7 +11,7 @@ function formatted(target,text,refs){
    el('pre',target,'dz-code',code.join('\n'));
   }else if(kind==='equation'){
    renderMath(el('div',target,'dz-equation'),body,true);
-  }else if(kind==='rule')el('hr',target,'dz-rule');
+  }else if(kind==='rule')el('hr',target,'dz-md-rule');
   else if(src)button(target,body,()=>jump(src),citation(src),'dz-cite');
   else if(kind==='quote'){
    if(previous!==kind)group=el('blockquote',target);
@@ -57,10 +57,14 @@ function inlineText(target,text){
  text=String(text||'');
  let pos=0;
  const tags={bold:'strong',italic:'em',code:'code',strike:'del',highlight:'mark'};
- for(const {index,token,len,style} of mdTokens(text)){
+ for(const {index,token,len,tail,style,color,url} of mdTokens(text)){
   if(index>pos)target.append(document.createTextNode(text.slice(pos,index)));
   if(style==='math')renderMath(target,token);
-  else el(tags[style],target,style==='highlight'?'dz-token-highlight':'',token.slice(len,-len));
+  else if(color)el('span',target,'',token.slice(len,-tail)).style.color=color;
+  else if(style==='link'){
+   const link=el('span',target,'dz-token-link',token.slice(len,-tail));
+   link.title=url;link.dataset.url=url;
+  }else el(tags[style],target,style==='highlight'?'dz-token-highlight':'',token.slice(len,-tail));
   pos=index+token.length;
  }
  if(pos<text.length)target.append(document.createTextNode(text.slice(pos)));

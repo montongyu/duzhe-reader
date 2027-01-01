@@ -31,17 +31,24 @@ function mdLines(text,all=false){
   else if(/^\[\d+\]\s+.+/.test(raw))kind='cite';
   const body=i-first===1?raw:lines.slice(first,i).join('\n');
   pos+=body.length+1;
-  if(all||body&&(kind||/[*_$\x60~=]/.test(body)))blocks.push({from,to:pos-1,kind,prefix,body});
+  if(all||body&&(kind||/[*_$\x60~=<\[]/.test(body)))blocks.push({from,to:pos-1,kind,prefix,body});
  }
  return blocks;
 }
 function* mdTokens(text){
- for(const m of text.matchAll(/\x60[^\x60\n]+\x60|\$[^$\n]+\$|\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*(?!\s)[^*\n]+(?<!\s)\*(?!\*)|(?<!\w)_(?!\s)[^_\n]+(?<!\s)_(?!\w)|~~[^~\n]+~~|==[^=\n]+==/g)){
+ for(const m of text.matchAll(/<span style="color:#[a-fA-F0-9]{6}">[^<\n]+<\/span>|\[[^\[\]\n]+\]\(https?:\/\/[^\s()<>]+\)|\x60[^\x60\n]+\x60|\$[^$\n]+\$|\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*(?!\s)[^*\n]+(?<!\s)\*(?!\*)|(?<!\w)_(?!\s)[^_\n]+(?<!\s)_(?!\w)|~~[^~\n]+~~|==[^=\n]+==/g)){
   const token=m[0],pair=token.slice(0,2);
+  if(token.startsWith('<')){
+   yield {token,index:m.index,style:'color',color:token.match(/#[\da-f]{6}/i)[0],len:token.indexOf('>')+1,tail:7};continue;
+  }
+  if(token.startsWith('[')){
+   const end=token.indexOf(']');
+   yield {token,index:m.index,style:'link',len:1,tail:token.length-end,url:token.slice(end+2,-1)};continue;
+  }
   const style=pair==='**'||pair==='__'?'bold':pair==='~~'?'strike':pair==='=='?'highlight':
    token[0]==='$'?'math':token.charCodeAt(0)===96?'code':'italic';
   const len=['bold','strike','highlight'].includes(style)?2:1;
-  yield {token,index:m.index,style,len};
+  yield {token,index:m.index,style,len,tail:len};
  }
 }
 function mdStyle(n){
@@ -118,14 +125,16 @@ function mdStyle(n){
      if(kind==='list')spans.push(line('bullet').range(from));
     }
    }
-   for(const {token,index,style,len} of mdTokens(body.slice(prefix.length))){
+   for(const {token,index,style,len,tail,color,url} of mdTokens(body.slice(prefix.length))){
     const x=from+prefix.length+index,y=x+token.length;
     const editing=inside(x+1,y-1);
     if(!editing&&style==='math'){
      spans.push(Decoration.replace({widget:new Rendered('math',token,x)}).range(x,y));continue;
     }
     const edge=editing?mark('syntax'):hide;
-    spans.push(edge.range(x,x+len),mark(style).range(x+len,y-len),edge.range(y-len,y));
+    const format=color?Decoration.mark({attributes:{style:'color:'+color}}):
+     url?Decoration.mark({class:'dz-token-link',attributes:{title:url+' · Ctrl+单击复制链接','data-url':url}}):mark(style);
+    spans.push(edge.range(x,x+len),format.range(x+len,y-tail),edge.range(y-tail,y));
    }
   }
   return Decoration.set(spans,true);

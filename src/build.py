@@ -118,7 +118,7 @@ def patch(k,s):
   once('class="titlebar-icon"', 'class="titlebar-icon" style="background-size:contain;background-repeat:no-repeat;"')
   for id in ['zotero-tb-sync','checkForUpdates','zotero-tb-lookup']:
    once('id="'+id+'"','id="'+id+'" style="display:none !important"')
-  once('ZoteroPane.openAboutDialog();',"alert('读者 4.1.2 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
+  once('ZoteroPane.openAboutDialog();',"alert('读者 4.1.3 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
  elif k.endswith('/preferences_advanced.xhtml'):
   once('<groupbox aria-label="&zotero.preferences.dataDir;">','<groupbox hidden="true" aria-label="&zotero.preferences.dataDir;">')
  elif k.endswith(('/zotero/zotero.svg','/zotero/z.svg')):
@@ -127,6 +127,20 @@ def patch(k,s):
 with zipfile.ZipFile(base/'app/omni.ja') as z,zipfile.ZipFile(dest/'app/omni.ja','w',zipfile.ZIP_DEFLATED,compresslevel=2) as w:
  for k in z.namelist():
   d=z.read(k)
+  if k=='resource/reader/pdf/web/viewer.mjs':
+   # Supersample only when the normal PDF.js render fits its own budget.
+   # Keep the viewport, selectable text, and the detail canvas at native scale.
+   anchor=b'      if (this.#needsRestrictedScaling && this.enableDetailCanvas) {'
+   assert d.count(anchor)==1, 'PDF.js scale hook changed'
+   d=d.replace(anchor,b'''      if (!this.#needsRestrictedScaling && outputScale.sx < 2 &&
+          document.documentElement.dataset.dzHd !== "off" && width * height <= 2500000) {
+        const hd = new OutputScale();
+        hd.sx = hd.sy = 2;
+        if (!hd.limitCanvas(width, height, this.maxCanvasPixels, this.maxCanvasDim, this.capCanvasAreaFactor)) {
+          outputScale.sx = outputScale.sy = 2;
+        }
+      }
+'''+anchor)
   if k=='resource/reader/reader.css':
    d+=b'\n@media(max-width:910px){.toolbar .start,.toolbar .end,.toolbar .center{gap:1px!important;flex:none!important}.toolbar #numPages{margin-inline-end:27px!important}.toolbar{overflow-x:auto;scrollbar-width:none;scroll-padding-inline:26px}.toolbar #pageNumber{width:35px}.toolbar .divider{margin:0}} @media(max-width:730px){.toolbar .toolbar-button{width:25px!important;padding:2px!important}.toolbar{padding-inline:2px}} @media(max-width:560px){.toolbar .toolbar-button{box-sizing:border-box!important;width:22px!important;min-width:22px!important;padding:1px!important}.toolbar .end{padding-inline-end:0!important}.toolbar .custom-sections:empty{display:none}.toolbar .divider{display:none}.toolbar .start,.toolbar .center,.toolbar .end{gap:0!important}} .toolbar .dz-pan{flex:none;position:sticky;z-index:2;top:0;height:100%;width:22px;color:var(--fill-secondary);background:var(--material-background);border:none;padding:0;font:18px system-ui;-moz-window-dragging:no-drag}.toolbar .dz-pan:hover{color:var(--color-accent)}.toolbar .dz-pan[hidden]{display:none}.toolbar .dz-prev{left:0;box-shadow:6px 0 5px var(--material-background)}.toolbar .dz-next{right:0;box-shadow:-6px 0 5px var(--material-background)}'
   if k in ('resource/config.mjs','defaults/preferences/zotero.js','chrome/content/zotero/collectionTree.js') or '/branding/brand.' in k or k.startswith(('chrome/content/zotero/','chrome/skin/default/zotero/')) and k.endswith(('/xpcom/zotero.js','/xpcom/standalone.js','/xpcom/schema.js','/xpcom/dataDirectory.js','/xpcom/preferencePanes.js','/collectionViewItemTree.js','/zoteroPane.js','/tabs.js','/zoteroPane.xhtml','/preferences_advanced.xhtml','/zotero.svg','/z.svg')):

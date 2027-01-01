@@ -220,12 +220,22 @@
 .dz-md :is(td,th){border:1px solid var(--fill-quarternary);padding:3px 6px;overflow-wrap:anywhere}
 .dz-float:is(:hover,:focus-within){opacity:1!important}
 
+/* Match the embedded note editor's 41px toolbar, independent of note zoom. */
+.dz-md-tools{container-type:inline-size;justify-content:space-between;padding:0 4px;gap:0;overflow-y:hidden}
+.dz-md-tools .dz-md-middle{gap:clamp(0px,calc(16cqw - 44px),6px);flex-wrap:nowrap}
+.dz .dz-md-tools button{display:flex;justify-content:center;align-items:center;width:clamp(20px,calc((100cqw - 2px)/9),28px);height:28px!important;padding:0;border-radius:5px;color:var(--fill-secondary)}
+.dz .dz-md-tools button svg{width:20px;height:20px;flex:none}
+.dz .dz-md-tools .dz-md-back{font-size:12px;font-weight:600}
+.dz-md-find{flex:1;flex-wrap:nowrap;padding-inline:4px}
+.dz-md-find input[aria-invalid=true]{outline:1px solid var(--color-invalid)}
+.dz-token-link{color:var(--blue);text-decoration:underline}
+.dz-markdown,.dz-mdview{font-family:"Segoe UI","Noto Sans SC","Microsoft YaHei UI",sans-serif;font-size:calc(max(16px,1em) * var(--dz-note-scale,1));font-kerning:normal;text-rendering:optimizeLegibility}
 .dz-markdown{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
 .dz-markdown .cm-editor{flex:1;min-width:0;max-width:100%;outline:none!important;color:var(--ink)}
 .dz-markdown .cm-editor .cm-scroller{font:inherit;line-height:1.8;overflow:auto;scrollbar-width:thin}
 .dz-markdown .cm-editor .cm-content{padding:14px clamp(14px,3%,28px) 32px;caret-color:var(--ink);tab-size:4;user-select:text;min-width:0}
 .dz-markdown .cm-content .cm-line{padding:0;overflow-wrap:anywhere}
-.dz-markdown[data-style=source] .cm-scroller{font-family:Consolas,monospace}
+.dz-markdown[data-style=source] .cm-scroller{font-family:Consolas,"Noto Sans SC","Microsoft YaHei UI",monospace}
 .dz-markdown .cm-line:is(.dz-line-h1,.dz-line-h2,.dz-line-h3,.dz-line-h4,.dz-line-h5,.dz-line-h6),
 .dz-mdview :is(h1,h2,h3,h4,h5,h6){font-weight:600;line-height:1.45;padding-block:9px 5px;margin:0}
 .dz-line-h1,.dz-mdview h1{font-size:1.58em}
@@ -240,8 +250,8 @@
 .dz-token-done,.dz-token-number{color:var(--soft)}
 .dz-equation{text-align:center;padding:8px 0;overflow-x:auto;scrollbar-width:thin;white-space:pre-wrap}
 .dz-equation math{margin:0 auto}
-.dz-rule{border:0;border-top:var(--material-border);margin:0}
-.dz-rule-render,.dz-mdview .dz-rule{padding-block:12px}
+.dz-md-rule{border:0;border-top:var(--material-border);margin:0}
+.dz-rule-render,.dz-mdview .dz-md-rule{padding-block:12px}
 .dz .dz-task-render input,.dz .dz-task input,.dz-float .dz-task input{appearance:auto;vertical-align:middle;width:1em;height:1em;margin:0 .5em 2px 0;padding:0;accent-color:var(--color-accent)}
 .dz .dz-task-render input{cursor:pointer}
 .dz-token-code{padding:1px 3px}

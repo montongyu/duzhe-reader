@@ -2,8 +2,23 @@ function createMarkdown(a,text){
  const n={id:uid(),markdown:true,src:{key:a.key,page:page()},text,quote:'',created:Date.now()};
  state.notes.push(n);docInfo(a).markdown=n.id;save();return n;
 }
+// 20px toolbar paths from Zotero note-editor (AGPL-3.0), in native order.
+const noteIcons=[
+ "M12 16 7 4H5L0 16h2.167l1.25-3h5.166l1.25 3zm-4.042-4.5L6 6.8l-1.958 4.7zM18 14.65c-.635.833-1.52 1.35-2.5 1.35-1.933 0-3.5-2.015-3.5-4.5S13.567 7 15.5 7c.98 0 1.865.517 2.5 1.35V7h2v9h-2zm0-3.15c0 1.657-.895 3-2 3s-2-1.343-2-3 .896-3 2-3 2 1.343 2 3",
+ "M16 14L11 2H9L4 14H6.16667L7.41667 11H12.5833L13.8333 14H16ZM10 4.8L8.04167 9.5H11.9583L10 4.8ZM2.25 17.75V16.25H17.75V17.75H2.25ZM1 15H2.25H17.75H19V16.25V17.75V19H17.75H2.25H1V17.75V16.25V15Z",
+ "M13.3839 1.5C12.8957 1.01184 12.1043 1.01184 11.6161 1.5L4.5 8.61611C4.01185 9.10427 4.01184 9.89572 4.5 10.3839L5.05806 10.9419L2 14H6L7.05806 12.9419L7.61612 13.5C8.10427 13.9882 8.89573 13.9882 9.38388 13.5L16.5 6.38388C16.9882 5.89573 16.9882 5.10427 16.5 4.61611L13.3839 1.5ZM9.38388 5.5L12.5 2.38388L15.6161 5.5L12.5 8.61611L9.38388 5.5ZM8.5 6.38388L5.38388 9.5L8.5 12.6161L11.6161 9.5L8.5 6.38388ZM2.25 16.25H17.75V17.75H2.25V16.25ZM1 19V15H19V19H1Z",
+ "M10.338 10.01 7 2H5L0 14h2.167l1.25-3h5.166l.225.54zM6 4.8 4.042 9.5h3.916zm8.616 2.7a1.25 1.25 0 0 1 1.768 0l3.116 3.116a1.25 1.25 0 0 1 0 1.768L13.384 18.5a1.25 1.25 0 0 1-1.768 0L8.5 15.384a1.25 1.25 0 0 1 0-1.768zM11 12.884 9.384 14.5l3.116 3.116L14.116 16zm.884-.884L15 15.116l3.616-3.616L15.5 8.384z",
+ "M0 8.125A4.375 4.375 0 0 1 4.375 3.75h5.25a4.375 4.375 0 0 1 0 8.75H8.607a1.87 1.87 0 0 1 0-1.25h1.018a3.125 3.125 0 1 0 0-6.25h-5.25a3.125 3.125 0 1 0 0 6.25h.41a5.7 5.7 0 0 0 0 1.25h-.41A4.375 4.375 0 0 1 0 8.125M10.375 7.5h1.018a1.87 1.87 0 0 1 0 1.25h-1.018a3.125 3.125 0 1 0 0 6.25h5.25a3.125 3.125 0 1 0 0-6.25h-.41a5.7 5.7 0 0 0 0-1.25h.41a4.375 4.375 0 0 1 0 8.75h-5.25a4.375 4.375 0 0 1 0-8.75",
+ "M3 11h14V9.75H3zm0-4.25h14V8H3zm0 6h9V14H3zM6 4.5H3.5V2l1-2h1l-1 2H6zM1 0h1L1 2h1.5v2.5H0V2zm15.5 15.5H14V18h1.5l-1 2h1l1-2zM18 20h1l1-2v-2.5h-2.5V18H19z",
+ "M12.75 7.5a5.25 5.25 0 1 1-10.5 0 5.25 5.25 0 0 1 10.5 0m-1.117 5.017a6.5 6.5 0 1 1 .884-.884L19 18.116l-.884.884z",
+ "M4 11.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3m7.5-1.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0m6 0a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0"
+];
 function markdownEditor(list,n){
  const {EditorView,EditorState,Compartment,keymap,history,historyKeymap,defaultKeymap,isolateHistory}=dzCM;
+ const bar=toolbar(list);bar.classList.add('dz-md-tools');bar.setAttribute('aria-label','Markdown 工具栏');
+ const back=button(bar,'MD',()=>{delete docInfo().markdown;render()},'返回富文本','dz-md-back');
+ back.setAttribute('aria-label',back.title);back.setAttribute('aria-pressed','true');
+ const middle=row(bar,'dz-md-middle');
  const t=el('div',list,'dz-markdown'),out=el('div',list,'dz-scroll dz-mdview');
  const palette=row(list,'dz-selection');palette.hidden=out.hidden=true;
  let stamp=0,timer,disposed=false,interaction=0;
@@ -73,9 +88,16 @@ function markdownEditor(list,n){
  }
  function replace(from,to,insert,anchor,head){
   insert=insert.replace(/\r\n?/g,'\n');
-  view.focus();
+  const refocus=!view.hasFocus;
   view.dispatch({changes:{from,to,insert},selection:{anchor:anchor??from+insert.length,head},
    annotations:isolateHistory.of('full'),scrollIntoView:true,userEvent:'input'});
+  if(refocus){
+   const {doc,selection}=view.state,at=interaction;
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(disposed||t.hidden||interaction!==at||view.state.doc!==doc)return;
+    view.focus();view.dispatch({selection,scrollIntoView:true});
+   }));
+  }
  }
  function continueList(){
   const {head,empty}=selectionRange();
@@ -104,6 +126,7 @@ function markdownEditor(list,n){
    keymap.of([
     {key:'Enter',run:continueList},
     {key:'Mod-e',run:()=>{preview(true);return true}},
+    {key:'Mod-f',run:()=>{findText();return true}},
     {key:'Mod-b',run:()=>{cmd('粗体');return true}},
     {key:'Mod-i',run:()=>{cmd('斜体');return true}},
     ...historyKeymap,...defaultKeymap
@@ -148,7 +171,16 @@ function markdownEditor(list,n){
   });
  };
  view.contentDOM.addEventListener('blur',()=>{palette.hidden=true});
- t.onkeydown=e=>{if(e.key==='Escape'&&!e.isComposing)palette.hidden=true;e.stopPropagation()};
+ t.onkeydown=e=>{
+  if(e.key==='Escape'&&!e.isComposing){palette.hidden=true;if(!find.hidden)closeFind()}
+  e.stopPropagation();
+ };
+ list.addEventListener('mousedown',e=>{
+  const link=e.target.closest('.dz-token-link');
+  if(!link?.dataset.url||e.button!==0||!e.ctrlKey||disposed)return;
+  e.preventDefault();e.stopPropagation();
+  Z.Utilities.Internal.copyTextToClipboard(link.dataset.url);toast('已复制链接');
+ },true);
  t.addEventListener('mousedown',e=>{
   if(e.button!==0||!e.target.closest('.dz-token-cite')||e.shiftKey)return;
   const id=Number(e.target.textContent.match(/^\[(\d+)\]/)?.[1]);
@@ -164,6 +196,119 @@ function markdownEditor(list,n){
   const quote=(loc.text||'').replace(/\r\n?|\n/g,'\n> ');
   replace(from,to,'\n> '+quote+'\n['+n.refs.length+'] '+citation(loc.src)+'\n');
  };
+ function editSelection(fn){
+  if(t.hidden)preview(false);
+  const {from,to}=selectionRange();
+  let a=from,b=to;
+  const line=view.state.doc.lineAt(from);
+  const token=[...mdTokens(line.text)].find(m=>{
+   const x=line.from+m.index,y=x+m.token.length;
+   return from===x&&to===y||from===x+m.len&&to===y-m.tail||from===to&&x<from&&from<y;
+  });
+  if(token){a=line.from+token.index;b=a+token.token.length}
+  const raw=view.state.sliceDoc(a,b);
+  const result=fn(raw,token);
+  if(result==null||raw===result)return;
+  replace(a,b,result,a,a+result.length);
+ }
+ function removeMarks(text,onlyColor=false){
+  let pos=0,plain='';
+  for(const {index,token,len,tail,style} of mdTokens(text)){
+   plain+=text.slice(pos,index)+(style==='math'||onlyColor&&style!=='color'?token:token.slice(len,-tail));
+   pos=index+token.length;
+  }
+  return plain+text.slice(pos);
+ }
+ function colorText(color){
+  editSelection(text=>{
+   text=removeMarks(text,true);
+   if(!color)return text;
+   if(!text){toast('请先选中文字');return}
+   if(text.includes('<'))return toast('请选择纯文字');
+   return text.split('\n').map(line=>line?'<span style="color:'+color+'">'+line+'</span>':'').join('\n');
+  });
+ }
+ function addLink(){
+  const url=prompt('链接地址','https://')?.trim();
+  if(!url)return;
+  if(!/^https?:\/\/[^\s()<>]+$/.test(url))return toast('请输入 HTTP 或 HTTPS 链接');
+  editSelection((text,token)=>{
+   const label=(token?.style==='link'?removeMarks(text):text)||url;
+   if(/[\[\]\n]/.test(label))return toast('请选择不含方括号的单行文字');
+   return '['+label+']('+url+')';
+  });
+ }
+ function setHeading(level){
+  if(t.hidden)preview(false);
+  const {from,to,text}=view.state.doc.lineAt(selectionRange().head);
+  replace(from,to,(level?'#'.repeat(level)+' ':'')+text.replace(/^#{1,6} /,''));
+ }
+ function tool(label,action,menu=false){
+  const host=middle.children.length<7?middle:bar;
+  const path=noteIcons[middle.children.length];
+  const b=button(host,'',()=>{
+   if(!menu)return action();
+   // Native XUL popups can move Gecko's selection to the start of the note.
+   const {doc,selection}=view.state;
+   view.contentDOM.blur();
+   popupMenu(b,p=>{
+    p.addEventListener('command',()=>{
+     if(!disposed&&doc===view.state.doc&&!selection.eq(view.state.selection))view.dispatch({selection});
+    },true);
+    action(menuBuilder(p));
+   });
+  },label);
+  b.setAttribute('aria-label',label);
+  if(menu)b.setAttribute('aria-haspopup','menu');
+  b.onmousedown=e=>e.preventDefault();
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 20 20');svg.setAttribute('aria-hidden','true');
+  const shape=document.createElementNS(svg.namespaceURI,'path');
+  shape.setAttribute('fill','currentColor');shape.setAttribute('fill-rule','evenodd');shape.setAttribute('d',path);
+  svg.append(shape);b.append(svg);
+ }
+ const find=row(bar,'dz-md-find');find.hidden=true;
+ const query=input(find,'查找笔记','');query.setAttribute('aria-label','查找笔记');
+ function match(backward){
+  if(!query.value)return;
+  const {from,to}=selectionRange(),text=mdText(),needle=query.value;
+  const start=backward?from-1:to;
+  let at=backward?(start<0?-1:text.lastIndexOf(needle,start)):text.indexOf(needle,start);
+  if(at<0)at=backward?text.lastIndexOf(needle):text.indexOf(needle);
+  if(at<0){query.setAttribute('aria-invalid','true');return}
+  query.removeAttribute('aria-invalid');
+  if(t.hidden)preview(false,false);
+  view.dispatch({selection:{anchor:at,head:at+needle.length},scrollIntoView:true});
+  view.focus();
+ }
+ function closeFind(){find.hidden=true;middle.hidden=false;if(t.hidden)out.focus();else view.focus()}
+ function findText(){
+  const {from,to}=selectionRange();
+  if(to>from&&to-from<120)query.value=view.state.sliceDoc(from,to);
+  middle.hidden=true;find.hidden=false;query.focus();query.select();
+ }
+ query.oninput=()=>query.removeAttribute('aria-invalid');
+ query.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter'){e.preventDefault();match(e.shiftKey)}
+  if(e.key==='Escape'){e.stopPropagation();closeFind()}
+ };
+ for(const [text,title,run] of [['↑','上一个',()=>match(true)],['↓','下一个',()=>match(false)],['×','关闭查找',closeFind]])
+  button(find,text,run,title).setAttribute('aria-label',title);
+ tool('格式化文本',m=>{
+  for(const [i,label] of ['正文','一级标题','二级标题','三级标题'].entries())m.add(label,()=>setHeading(i));
+  m.line();for(const label of labels)m.add(label,()=>cmd(label));
+ },true);
+ tool('文字颜色',m=>{
+  for(const [key,label] of [['','默认'],['#d64040','红色'],['#2875d0','蓝色'],['#258555','绿色'],['#9454c5','紫色']])
+   m.add(label,()=>colorText(key));
+ },true);
+ tool('高亮文本',()=>cmd('高亮'));
+ tool('清除格式',()=>editSelection(text=>removeMarks(text)));
+ tool('添加链接',addLink);
+ tool('引用当前 PDF',()=>t.insertCitation(selection()||{src:source(),text:''}));
+ tool('查找笔记',findText);
+ tool('更多笔记操作',m=>editorMenu?.(m),true);
  function choices(m){
   m.add(t.hidden?'编辑 Markdown':'预览',()=>preview(!t.hidden)).setAttribute('acceltext','Ctrl+E');
   m.group('编辑模式',sub=>{

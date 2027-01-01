@@ -83,6 +83,13 @@ window.runDuzheChecks=async()=>{
   const oldTone=state.tone;
   state.tone='warm';paintPaper();check(pdf().pdfViewer.viewer.style.filter.includes('sepia'),'warm');
   state.tone=oldTone;paintPaper();trackPage();check(cursor>=0,'recentPages');
+  const priorHD=state.hdPDF,viewer=pdf().pdfViewer;
+  try{
+   state.hdPDF=false;paintPaper();
+   check(viewer.viewer.ownerDocument.documentElement.dataset.dzHd==='off','pdfNative');
+   state.hdPDF=true;paintPaper();
+   check(viewer.viewer.ownerDocument.documentElement.dataset.dzHd==='on','pdfHD');
+  }finally{state.hdPDF=priorHD;paintPaper()}
   const priorMode=mode;immersive(true);check(mode===priorMode&&focusMode&&$('titlebar').getBoundingClientRect().height===0,'focus');immersive(false);
   const c=document.createElementNS(H,'canvas');c.width=c.height=8;
   check(screenshotTransfer(c.toDataURL('image/png')),'nativeImage');
@@ -110,7 +117,11 @@ window.runDuzheChecks=async()=>{
    const press=(key,code)=>content.dispatchEvent(new win.KeyboardEvent('keydown',{key,code,ctrlKey:true,bubbles:true,cancelable:true}));
    check(!press('+','NumpadAdd')&&Math.abs(font()-start*1.1)<.1,'richZoom');
    check(!press('0','Digit0')&&font()===start&&pdf().pdfViewer.currentScale===scale&&richNote.getNote()===text,'richZoomReset');
-   btn.click();await later(500);
+   const toolHeight=doc.querySelector('.toolbar').offsetHeight;
+   btn.click();
+   const mdBar=box.querySelector('.dz-md-tools');
+   check(mdBar?.offsetHeight===toolHeight&&mdBar.querySelector('.dz-md-back'),'mdToolbarHeight');
+   await later(500);
    check(noteCfg.markdown===md.id&&richNote.getNote()===text,'richOpenMarkdown');
   }finally{
    noteCfg.note=prevNote;noteCfg.noteZoom=prevZoom;
@@ -118,12 +129,16 @@ window.runDuzheChecks=async()=>{
    await richNote.eraseTx();
   }
   const mdInput=box.querySelector('.dz-markdown'),cm=mdInput.mdView;
+  const mdTools=box.querySelector('.dz-md-tools'),tool=label=>mdTools.querySelector('[title="'+label+'"]');
+  const hasToolbar=()=>mdTools.offsetHeight&&mdTools.querySelectorAll('svg').length===8&&mdTools.scrollWidth<=mdTools.clientWidth+1;
+  check(hasToolbar(),'mdToolbar');
   const findMD=s=>mdInput.querySelector(s);
   const ctrl=key=>cm.contentDOM.dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true}));
   const dZoom=docInfo(),priorZoom=dZoom.noteZoom,pdfScale=pdf().pdfViewer.currentScale;
   const fontSize=()=>parseFloat(getComputedStyle(cm.contentDOM).fontSize);
   try{
    ctrl('0');const base=fontSize();
+   check(base>=16,'mdLegibility');
    check(!ctrl('+')&&!ctrl('=')&&Math.abs(fontSize()-base*1.2)<.1,'mdZoomIn');
    check(!ctrl('-')&&Math.abs(fontSize()-base*1.1)<.1,'mdZoomOut');
    check(!ctrl('0')&&fontSize()===base&&pdf().pdfViewer.currentScale===pdfScale&&md.text===body,'mdZoomReset');
@@ -134,13 +149,29 @@ window.runDuzheChecks=async()=>{
   check(findMD('.dz-line-raw')&&cm.state.selection.main.from===body.indexOf(' 数据'),'mdCell');
   const offset=body.indexOf('实验');
   cm.dispatch({selection:{anchor:offset,head:offset+2}});
+  tool('高亮文本').click();check(md.text.includes('==实验=='),'mdToolbarHighlight');
+  tool('清除格式').click();check(md.text===body,'mdToolbarClear');
+  for(const [label,hex] of [['蓝色','#2875d0'],['红色','#d64040'],['默认','']]){
+   tool('文字颜色').click();await later(100);
+   const popup=$('dz-popup');
+   popup.querySelector('[label="'+label+'"]').dispatchEvent(new Event('command',{bubbles:true}));
+   popup.hidePopup();await later(180);
+   const colored=hex?body.replace('实验','<span style="color:'+hex+'">实验</span>'):body;
+   check(md.text===colored&&cm.state.selection.main.from===offset,'mdColor-'+label);
+  }
+  tool('查找笔记').click();
+  const search=mdTools.querySelector('input');
+  search.value='记录';tool('下一个').click();
+  check(cm.state.selection.main.from===body.indexOf('记录'),'mdFind');
+  tool('关闭查找').click();check(hasToolbar()&&tool('高亮文本').offsetWidth,'mdFindClose');
+  cm.dispatch({selection:{anchor:offset,head:offset+2}});
   ctrl('b');check(md.text.includes('**实验**')&&findMD('.dz-token-syntax'),'mdFormat');
   ctrl('z');check(md.text===body&&cm.state.selection.main.from===offset,'mdUndo');
   ctrl('y');check(md.text.includes('**实验**'),'mdRedo');ctrl('z');
   async function setMode(label){
    const menu=document.createXULElement('menupopup');editorMenu(menuBuilder(menu));
    menu.querySelector('[label="'+label+'"]').dispatchEvent(new Event('command'));await later(200);
-   check(cm.state.selection.main.from===offset&&cm.state.selection.main.to===offset+2&&md.text===body,'mdMode-'+label);
+   check(hasToolbar()&&cm.state.selection.main.from===offset&&cm.state.selection.main.to===offset+2&&md.text===body,'mdMode-'+label);
   }
   await setMode('纯源码');check(!findMD('.dz-line-h1'),'mdPlain');
   await setMode('分屏实时预览');check(!box.querySelector('.dz-mdview').hidden,'mdSplit');
@@ -162,7 +193,9 @@ window.runDuzheChecks=async()=>{
   check(md.refs.length===1&&md.text.includes('original quote')&&findMD('.dz-token-cite'),'mdCitation');
   ctrl('e');
   const view=box.querySelector('.dz-mdview');
-  check(mdInput.hidden&&view.querySelector('.dz-cite')&&view.querySelector('blockquote'),'mdPreview');
+  check(hasToolbar()&&mdInput.hidden&&view.querySelector('.dz-cite')&&view.querySelector('blockquote'),'mdPreview');
+  formatted(preview,'<span style="color:#2875d0">文本</span> [来源](https://example.org) <iframe></iframe>');
+  check(preview.querySelector('span')?.style.color&&preview.querySelector('.dz-token-link')?.dataset.url==='https://example.org'&&!preview.querySelector('iframe'),'mdSafeFormatting');
   view.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
   check(!mdInput.hidden&&cm.state.doc.toString()===md.text,'mdSource');
   const priorText=md.text;
