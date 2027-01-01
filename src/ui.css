@@ -80,8 +80,11 @@
  .dz-ws-list,.dz-workspace button.dz-ws-header{grid-area:3/1;margin-inline-start:0}
 }
 .dz-open :is(#zotero-context-pane,#zotero-context-splitter){display:none!important}
-#dz-split{width:5px;flex:none;cursor:col-resize;background:var(--material-sidepane);border-inline-start:var(--material-panedivider)}
-#dz-split:hover,#dz-split:active,.dz-rule:hover{background:var(--color-accent)}
+#dz-split{width:5px;flex:none;cursor:col-resize}
+#dz-split,.dz-rule{position:relative;background:var(--material-background);touch-action:none}
+#dz-split::after,.dz-rule::after{position:absolute;content:"";inset:0 calc(50% - .5px);background:var(--fill-quarternary)}
+#dz-split.horizontal::after,.dz-rule:not(.across)::after{inset:calc(50% - .5px) 0}
+#dz-split:is(:hover,:active)::after,.dz-rule:is(:hover,:active)::after{background:var(--color-accent);box-shadow:0 0 0 1px var(--color-accent)}
 #dz-box{display:flex;flex-direction:column;min-height:0;min-width:0;flex:none;overflow:hidden;background:var(--bg)}
 .dz-row{display:flex;align-items:center;gap:2px;min-width:0;flex-wrap:wrap}
 .dz-grow{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--soft);font-size:inherit}
@@ -95,7 +98,7 @@
 .dz-list{display:flex;flex-direction:column;overflow:auto;min-height:0}
 .dz button.item{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:5px 6px;border-radius:4px}
 .dz button.item small{color:var(--soft);display:block;font-size:inherit}
-.dz-rule{height:6px;cursor:row-resize;flex:none;background:var(--line)}
+.dz-rule{height:6px;cursor:row-resize;flex:none}
 .dz-paper{position:absolute;inset:0;overflow:auto;padding:7px;background:var(--wash);scrollbar-width:thin}
 .dz-side{position:absolute;left:8px;right:8px;border-left:3px solid #ebac40}
 .dz-side small,.dz-float small{display:block;color:var(--soft);max-height:65px;overflow:auto;margin:3px 0 7px;white-space:pre-wrap;user-select:text}
@@ -123,7 +126,7 @@
 #dz-box note-editor{min-height:0;flex:1;display:flex;flex-direction:column}
 #dz-box note-editor>box{min-height:0;flex:1}
 #dz-box note-editor iframe{min-height:70px}
-#dz-split.horizontal{height:6px;width:100%;cursor:row-resize;background:#9994}
+#dz-split.horizontal{height:6px;width:100%;cursor:row-resize}
 .dz-open #tabs-deck,.dz-open #tabs-deck>tab-content,.dz-open #tabs-deck browser.reader{min-width:0!important;min-height:0!important}
 /* In the library, our dock replaces the native item pane. Keep the
    two native splitters' persisted states and preferred sizes untouched. */

@@ -20,9 +20,9 @@ function study(p){
  const top=el('div',p,'dz-stack'),grip=el('div',p,'dz-rule'),bottom=el('div',p,'dz-stack');
  p.style.flexDirection=(state.across?'row':'column')+(state.flip?'-reverse':'');
  grip.classList.toggle('across',!!state.across);
- const update=()=>top.style.flex='0 0 '+state.ratio+'%';update();
+ const update=()=>top.style.flex='0 0 calc('+state.ratio+'% - 3px)';update();
  let start;drag(grip,(x,y)=>{state.ratio=clamp(start+(state.flip?-1:1)*(state.across?x/p.clientWidth:y/p.clientHeight)*100,20,73);update()},save,()=>{start=state.ratio});
- grip.ondblclick=()=>{state.ratio=42;update();save()};
+ grip.title='拖动调整比例，双击均分';grip.ondblclick=()=>{state.ratio=50;update();save()};
  canvas(bottom);return editNote(top);
 }
 function fitPair(align=false){
@@ -91,6 +91,7 @@ async function compare(p){
  });
  await r._initPromise;
  const a1=reader();
+ if(well.isConnected){fitTools(a1);fitTools(r)}
  let prior=null,zval=null,busy=0;
  if(!well.isConnected)return;
  if(d.fitPartner!==right.key){

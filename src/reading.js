@@ -55,6 +55,46 @@ function readingChoices(m){
   sub.line();sub.add('恢复默认快捷键',()=>{delete state.shortcuts;save()});
  });
 }
+// Each PDF keeps its own controls and event targets, even in narrow panes.
+const toolbars=new WeakSet();
+function fitTools(r){
+ const doc=r?._iframeWindow?.wrappedJSObject?.document;
+ const strip=doc?.querySelector('.toolbar');
+ if(!strip||toolbars.has(strip))return;
+ toolbars.add(strip);
+ const scroll=delta=>strip.scrollLeft+=delta;
+ function arrow(dir,title){
+  const btn=doc.createElement('button');
+  btn.type='button';btn.className='dz-pan dz-'+(dir<0?'prev':'next');
+  btn.textContent=dir<0?'‹':'›';btn.title=title;btn.setAttribute('aria-label',title);
+  btn.addEventListener('click',()=>scroll(dir*Math.max(70,strip.clientWidth-65)));
+  if(dir<0)strip.prepend(btn);else strip.append(btn);
+  return btn;
+ }
+ const left=arrow(-1,'向左查看更多工具'),right=arrow(1,'向右查看更多工具');
+ const ends=()=>{
+  left.disabled=strip.scrollLeft<=1;
+  right.disabled=strip.scrollLeft+strip.clientWidth>=strip.scrollWidth-1;
+  left.style.color=left.disabled?'var(--fill-tertiary)':'';right.style.color=right.disabled?'var(--fill-tertiary)':'';
+ };
+ function adjust(){
+  const pos=strip.scrollLeft;
+  left.hidden=right.hidden=true;
+  left.hidden=right.hidden=strip.scrollWidth<=strip.clientWidth+1;
+  strip.scrollLeft=pos;ends();
+ }
+ strip.addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&!e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&!left.hidden){
+   e.preventDefault();scroll(e.deltaY*(e.deltaMode?28:1));
+  }
+ },{passive:false});
+ strip.addEventListener('scroll',ends);
+ const obs=new ResizeObserver(adjust);
+ obs.observe(strip);
+ for(const child of strip.querySelectorAll('.start,.center,.end'))obs.observe(child);
+ doc.defaultView.addEventListener('pagehide',()=>obs.disconnect(),{once:true});
+ adjust();
+}
 function startReading(){
  const seen=new WeakSet();
  const activity=()=>{lastActivity=Date.now()};
@@ -78,7 +118,7 @@ function startReading(){
  let elapsed=0;
  const timer=setInterval(()=>{
   if(!current()){if(focusMode)immersive(false);return}
-  for(const r of [reader(),secondary].filter(Boolean)){paintPaper(r);watch(frame(r)?.contentWindow)}
+  for(const r of [reader(),secondary].filter(Boolean)){paintPaper(r);watch(frame(r)?.contentWindow);fitTools(r)}
   if(!pdf()?.pagesCount||expandedPanel||mode==='board'&&state.full)return;
   trackPage();
   if(!document.hasFocus()||Date.now()-lastActivity>120000)return;

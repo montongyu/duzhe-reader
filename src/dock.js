@@ -26,10 +26,10 @@ function pairedPane(p){
  const row=!!state.vertical;
  p.style.flexDirection=(row?'row':'column')+(state.flipPair?'-reverse':'');
  handle.classList.toggle('across',row);
- function set(n){state.pairRatio=clamp(n,25,75);well.style.flex='0 0 '+state.pairRatio+'%'}
+ function set(n){state.pairRatio=clamp(n,25,75);well.style.flex='0 0 calc('+state.pairRatio+'% - 3px)'}
  set(state.pairRatio||60);let base;
  drag(handle,(x,y)=>set(base+(state.flipPair?-1:1)*100*(row?x/p.clientWidth:y/p.clientHeight)),save,()=>{base=state.pairRatio});
- handle.ondblclick=()=>{set(60);save()};
+ handle.title='拖动调整比例，双击均分';handle.ondblclick=()=>{set(50);save()};
  guard(({board:canvas,editor:editNote,study:study})[state.companion])(side);
  return well;
 }
