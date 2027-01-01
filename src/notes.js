@@ -333,7 +333,7 @@ async function legacyMarkdown(note){
 }
 async function editNote(p){
  const a=current(),d=docInfo(a),parent=a.parentItem;
- const list=el('div',p,'dz-stack'),zoom=noteZoom(list,d);
+ const list=el('div',p,'dz-stack dz-note-editor'),zoom=noteZoom(list,d);
  const active=()=>list.isConnected&&current()===a;
  const belongs=n=>n.markdown&&n.src.key===a.key;
  const all=()=>state.notes.filter(belongs);

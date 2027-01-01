@@ -13,7 +13,7 @@ for(const extra of [{ctrlKey:false},{altKey:true},{metaKey:true},{defaultPrevent
  assert.equal(zoomStep({...ctrl,key:'=',...extra}),undefined);
 const state={},clamp=(n,a,b)=>Math.min(b,Math.max(n,a));
 for(const [stored,expected] of [[undefined,100],[NaN,100],[125,125],[20,80],[400,160]]){
- state.libraryZoom=stored;assert.equal(libraryPercent(),expected);
+ state.libraryZoom=stored;assert.equal(interfacePercent(),expected);
 }
 `,{modeLabels:{},layoutMenu(){}});
 test(['board'],`

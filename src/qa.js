@@ -17,14 +17,24 @@ window.runDuzheChecks=async()=>{
    check(!press(items,'+',{code:'NumpadAdd'})&&at(120)&&!press(items,'-',{code:'NumpadSubtract'})&&at(110),'libraryNumpad');
    check(press(tree,'+',{ctrlKey:false})&&press(items,'=',{altKey:true})&&at(110),'libraryOtherKeys');
    const pop=document.createXULElement('menupopup');readingChoices(menuBuilder(pop));
-   pop.querySelector('[label="文库缩放 · 110%"] [label="放大"]').dispatchEvent(new Event('command'));
-   check(at(120)&&state.libraryZoom===120,'libraryZoomMenu');
+   pop.querySelector('[label="界面缩放 · 110%"] [label="放大"]').dispatchEvent(new Event('command'));
+   check(at(120)&&state.libraryZoom===120,'interfaceZoomMenu');
+   const titleHeight=$('zotero-title-bar').getBoundingClientRect().height,ratio=window.devicePixelRatio;
    T.select(tab);await later(300);
-   check(at(100)&&state.libraryZoom===120,'readerScaleIndependent');
+   check(at(120)&&state.libraryZoom===120&&window.devicePixelRatio===ratio&&
+    Math.abs($('zotero-title-bar').getBoundingClientRect().height-titleHeight)<1,'readerInterfaceZoom');
+   check(reader()._iframe.browsingContext.fullZoom===context.fullZoom,'pdfToolbarScale');
+   const reading=document.createXULElement('menupopup');readingChoices(menuBuilder(reading));
+   reading.querySelector('[label="界面缩放 · 120%"] [label="缩小"]').dispatchEvent(new Event('command'));
+   check(at(110)&&state.libraryZoom===110,'readerZoomMenu');
+   check(!press('dz-layout-menu','+')&&at(120),'readerToolbarZoom');
+   render('space');await later(150);
+   check(!press('dz-box','-')&&at(110),'workspaceZoom');
+   render('');
    T.select('zotero-pane');await later(260);
-   check(at(120)&&$('dz-layout-menu').getBoundingClientRect().right<=window.innerWidth+1,'libraryScaleRestored');
+   check(at(110)&&$('dz-layout-menu').getBoundingClientRect().right<=window.innerWidth+1,'libraryScaleRestored');
   }finally{
-   state.libraryZoom=prior;T.select(tab);applyLibraryZoom();await later(360);
+   state.libraryZoom=prior;T.select(tab);applyInterfaceZoom();await later(360);
   }
   render('board');await later(120);
   const first=insert({text:'draft'});
@@ -51,8 +61,10 @@ window.runDuzheChecks=async()=>{
    for(let i=0;i<80&&(!secondary||!activeBoard);i++)await later(60);
    await later(350);
    check(secondary&&activeBoard&&box.getBoundingClientRect().left<deck.getBoundingClientRect().left,'companionLeft');
+   changeInterfaceZoom(10);await later(200);
+   check([reader(),secondary].every(r=>r._iframe.browsingContext.fullZoom===context.fullZoom),'bothReaderToolbars');
    const snapshot=saveSpace('temp');check(snapshot.companion==='study'&&snapshot.docks.compare==='left','dockSave');state.spaces.shift();
-  }finally{state.companion='';state.docks={};render('board')}
+  }finally{state.libraryZoom=prior;applyInterfaceZoom();state.companion='';state.docks={};render('board')}
   const prev=state.links;state.links=[];
   try{
    linkPair('p'+current().key,'c'+card.id);linkPair('p'+current().key,'c'+card.id);
@@ -172,12 +184,13 @@ window.runDuzheChecks=async()=>{
   check(hasToolbar(),'mdToolbar');
   const findMD=s=>mdInput.querySelector(s);
   const ctrl=key=>cm.contentDOM.dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true}));
-  const dZoom=docInfo(),priorZoom=dZoom.noteZoom,pdfScale=pdf().pdfViewer.currentScale;
+  const dZoom=docInfo(),priorZoom=dZoom.noteZoom,pdfScale=pdf().pdfViewer.currentScale,uiScale=context.fullZoom;
   const fontSize=()=>parseFloat(getComputedStyle(cm.contentDOM).fontSize);
   try{
    ctrl('0');const base=fontSize();
    check(base>=16,'mdLegibility');
    check(!ctrl('+')&&!ctrl('=')&&Math.abs(fontSize()-base*1.2)<.1,'mdZoomIn');
+   check(context.fullZoom===uiScale,'noteZoomIndependent');
    check(!ctrl('-')&&Math.abs(fontSize()-base*1.1)<.1,'mdZoomOut');
    check(!ctrl('0')&&fontSize()===base&&pdf().pdfViewer.currentScale===pdfScale&&md.text===body,'mdZoomReset');
   }finally{dZoom.noteZoom=priorZoom}

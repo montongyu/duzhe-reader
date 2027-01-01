@@ -64,27 +64,32 @@ function zoomMenu(m,change){
  for(const [label,step,shortcut] of [['放大',10,'Ctrl++'],['缩小',-10,'Ctrl+-'],['恢复默认',0,'Ctrl+0']])
   m.add(label,()=>change(step)).setAttribute('acceltext',shortcut);
 }
-function libraryPercent(){
+// Keep the 4.1.5 workspace key so existing zoom preferences carry over.
+function interfacePercent(){
  return Number.isFinite(state.libraryZoom)?clamp(state.libraryZoom,80,160):100;
 }
-// Full zoom scales native XUL controls and virtualized rows together. Restore
-// the normal window scale before a reader tab measures its own viewport.
-function applyLibraryZoom(){
- const scale=T.selectedID==='zotero-pane'?libraryPercent():100;
+// Each reader is a separate content browser. Scale its toolbar with the main
+// window and let the document viewer manage its own page fit and zoom controls.
+function syncReaderZoom(browser){
+ const context=browser.browsingContext,scale=interfacePercent()/100;
+ if(context&&Math.abs(context.fullZoom-scale)>.001)context.fullZoom=scale;
+}
+function applyInterfaceZoom(){
+ const scale=interfacePercent();
  const context=window.browsingContext;
  const root=document.documentElement;
  if(scale>100)root.classList.add('dz-library-zoom');
  if(Math.abs(context.fullZoom-scale/100)>.001)context.fullZoom=scale/100;
  if(scale<=100)root.classList.remove('dz-library-zoom');
+ for(const browser of deck.querySelectorAll('browser.reader'))syncReaderZoom(browser);
 }
-function changeLibraryZoom(step){
- if(T.selectedID!=='zotero-pane')return;
- state.libraryZoom=step?clamp(libraryPercent()+step,80,160):100;
- applyLibraryZoom();save();
+function changeInterfaceZoom(step){
+ state.libraryZoom=step?clamp(interfacePercent()+step,80,160):100;
+ applyInterfaceZoom();save();
 }
 function readingChoices(m){
  m.group('阅读与显示',sub=>{
-  if(T.selectedID==='zotero-pane')sub.group('文库缩放 · '+libraryPercent()+'%',t=>zoomMenu(t,changeLibraryZoom));
+  sub.group('界面缩放 · '+interfacePercent()+'%',t=>zoomMenu(t,changeInterfaceZoom));
   for(const k of ['focus','full','back','forward','copy']){
    const [label,,action]=actions[k];sub.add(label,action,k==='focus'?focusMode:k==='full'?window.fullScreen:undefined).setAttribute('acceltext',keys(k));
   }
@@ -154,15 +159,20 @@ function fitTools(r){
  adjust();
 }
 function startReading(){
+ window.addEventListener('DOMContentLoaded',e=>{
+  const host=e.target.defaultView?.browsingContext?.embedderElement;
+  if(host?.matches('browser.reader')&&deck.contains(host))syncReaderZoom(host);
+ },true);
  const seen=new WeakSet();
  const activity=()=>{lastActivity=Date.now()};
  function keydown(e){
   activity();
   if(e.isComposing)return;
-  if(e.currentTarget===window&&T.selectedID==='zotero-pane'){
+  if(e.currentTarget===window&&(!e.target?.ownerDocument||e.target.ownerDocument===document)
+     &&!e.target?.closest?.('.dz-note-editor, browser, iframe')){
    const step=zoomStep(e);
    if(step!==undefined){
-    e.preventDefault();e.stopPropagation();changeLibraryZoom(step);return;
+    e.preventDefault();e.stopPropagation();changeInterfaceZoom(step);return;
    }
   }
   if(e.key==='Escape'&&focusMode&&!e.target?.closest?.('textarea,input,[contenteditable=true]')){immersive(false);e.preventDefault();return}

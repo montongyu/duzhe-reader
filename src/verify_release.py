@@ -49,7 +49,7 @@ with zipfile.ZipFile(stage/'runtime/app/omni.ja') as z:
  assert b'function mdStyle' in js and b'var dzCM=' in js
  assert b'dz-md-tools' in js and b'--dz-note-scale' in js and b'Noto Sans SC' in js
  assert b'dz-md-toggle' in js and b'dz-md-back' not in js and b'function legacyMarkdown' in js
- assert b'function applyLibraryZoom' in js and b'state.libraryZoom' in js and b'dz-library-zoom' in js
+ assert b'function applyInterfaceZoom' in js and b'state.libraryZoom' in js and b'dz-note-editor' in js
  assert b'dataset.dzHd === "on"' in z.read('resource/reader/pdf/web/viewer.mjs') and b'state.hdPDF' in js
  assert '@codemirror/view' in (stage/'Editor-LICENSES.txt').read_text('utf8')
  assert b'function openGrid' in js and b'function copySnapshot' in js
