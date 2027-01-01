@@ -358,11 +358,13 @@ async function boot(){
  window.addEventListener('resize',()=>{cancelAnimationFrame(pendingResize);pendingResize=requestAnimationFrame(updateToolbar)});
  window.addEventListener('resize',resize);
  startReading();
+ applyLibraryZoom();
  lastTab=T.selectedID;
  let prevItem=current()?.key,prevPage=-1;
  const refresh=guard(()=>{
   const key=current()?.key;
   if(lastTab!==T.selectedID||key!==prevItem){
+   if(lastTab!==T.selectedID)applyLibraryZoom();
    const swapped=key&&prevItem!==key&&(!mode||prevItem&&mode!=='space'&&mode!=='compare');
    lastTab=T.selectedID;prevItem=key;prevPage=-1;
    if(key){let a=current();docInfo(a).last=Date.now();save()}

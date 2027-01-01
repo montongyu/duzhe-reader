@@ -312,20 +312,13 @@ function noteZoom(list,d){
   apply();save();
  }
  function key(e){
-  if(!e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.defaultPrevented)return;
-  let step;
-  if(['+','='].includes(e.key)||e.code==='NumpadAdd')step=10;
-  else if(e.key==='-'||e.code==='NumpadSubtract')step=-10;
-  else if(e.key==='0'&&!e.shiftKey)step=0;
-  else return;
+  const step=zoomStep(e);
+  if(step===undefined)return;
   e.preventDefault();e.stopPropagation();
   change(step);
  }
  list.addEventListener('keydown',key,true);
- return {apply,menu:m=>{
-  for(const [label,step,shortcut] of [['放大',10,'Ctrl++'],['缩小',-10,'Ctrl+-'],['恢复默认',0,'Ctrl+0']])
-   m.add(label,()=>change(step)).setAttribute('acceltext',shortcut);
- },percent};
+ return {apply,menu:m=>zoomMenu(m,change),percent};
 }
 // Old library notes remain intact. Import each one at most once per PDF.
 async function legacyMarkdown(note){

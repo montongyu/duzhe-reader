@@ -1,6 +1,21 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync('src/'+f+'.js','utf8');
-const test=(files,checks)=>vm.runInNewContext(files.map(read).join('\n')+'\n'+checks,{assert,console,structuredClone});
+const test=(files,checks,globals={})=>vm.runInNewContext(files.map(read).join('\n')+'\n'+checks,{assert,console,structuredClone,...globals});
+test(['reading'],`
+const ctrl={ctrlKey:true};
+for(const key of ['+','='])assert.equal(zoomStep({...ctrl,key}),10);
+assert.equal(zoomStep({...ctrl,key:'+',shiftKey:true}),10);
+assert.equal(zoomStep({...ctrl,code:'NumpadAdd'}),10);
+assert.equal(zoomStep({...ctrl,code:'NumpadSubtract'}),-10);
+assert.equal(zoomStep({...ctrl,key:'-'}),-10);
+assert.equal(zoomStep({...ctrl,key:'0'}),0);
+for(const extra of [{ctrlKey:false},{altKey:true},{metaKey:true},{defaultPrevented:true},{isComposing:true}])
+ assert.equal(zoomStep({...ctrl,key:'=',...extra}),undefined);
+const state={},clamp=(n,a,b)=>Math.min(b,Math.max(n,a));
+for(const [stored,expected] of [[undefined,100],[NaN,100],[125,125],[20,80],[400,160]]){
+ state.libraryZoom=stored;assert.equal(libraryPercent(),expected);
+}
+`,{modeLabels:{},layoutMenu(){}});
 test(['board'],`
 let activeBoard=null,save=()=>{},toast=()=>{},uid=()=>String(++id),id=0;
 const b={id:'b',x:0,y:0,zoom:1,nodes:[],edges:[]},board=()=>b;

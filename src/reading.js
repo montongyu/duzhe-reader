@@ -54,8 +54,37 @@ const actions={
 };
 function binding(k){return state.shortcuts?.[k]??actions[k][1]}
 function keys(k){const key=binding(k);return !key?'':key==='F11'?key:'Alt+'+key}
+function zoomStep(e){
+ if(!e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.defaultPrevented)return;
+ if(e.key==='+'||e.key==='='||e.code==='NumpadAdd')return 10;
+ if(e.key==='-'||e.code==='NumpadSubtract')return -10;
+ if(e.key==='0'&&!e.shiftKey)return 0;
+}
+function zoomMenu(m,change){
+ for(const [label,step,shortcut] of [['放大',10,'Ctrl++'],['缩小',-10,'Ctrl+-'],['恢复默认',0,'Ctrl+0']])
+  m.add(label,()=>change(step)).setAttribute('acceltext',shortcut);
+}
+function libraryPercent(){
+ return Number.isFinite(state.libraryZoom)?clamp(state.libraryZoom,80,160):100;
+}
+// Full zoom scales native XUL controls and virtualized rows together. Restore
+// the normal window scale before a reader tab measures its own viewport.
+function applyLibraryZoom(){
+ const scale=T.selectedID==='zotero-pane'?libraryPercent():100;
+ const context=window.browsingContext;
+ const root=document.documentElement;
+ if(scale>100)root.classList.add('dz-library-zoom');
+ if(Math.abs(context.fullZoom-scale/100)>.001)context.fullZoom=scale/100;
+ if(scale<=100)root.classList.remove('dz-library-zoom');
+}
+function changeLibraryZoom(step){
+ if(T.selectedID!=='zotero-pane')return;
+ state.libraryZoom=step?clamp(libraryPercent()+step,80,160):100;
+ applyLibraryZoom();save();
+}
 function readingChoices(m){
  m.group('阅读与显示',sub=>{
+  if(T.selectedID==='zotero-pane')sub.group('文库缩放 · '+libraryPercent()+'%',t=>zoomMenu(t,changeLibraryZoom));
   for(const k of ['focus','full','back','forward','copy']){
    const [label,,action]=actions[k];sub.add(label,action,k==='focus'?focusMode:k==='full'?window.fullScreen:undefined).setAttribute('acceltext',keys(k));
   }
@@ -130,6 +159,12 @@ function startReading(){
  function keydown(e){
   activity();
   if(e.isComposing)return;
+  if(e.currentTarget===window&&T.selectedID==='zotero-pane'){
+   const step=zoomStep(e);
+   if(step!==undefined){
+    e.preventDefault();e.stopPropagation();changeLibraryZoom(step);return;
+   }
+  }
   if(e.key==='Escape'&&focusMode&&!e.target?.closest?.('textarea,input,[contenteditable=true]')){immersive(false);e.preventDefault();return}
   if(e.key==='Escape'&&expandedPanel&&!e.target?.closest?.('textarea,input,[contenteditable=true]')){expandedPanel=false;render();e.preventDefault();return}
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||e.defaultPrevented||!e.key)return;

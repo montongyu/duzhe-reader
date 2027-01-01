@@ -128,6 +128,11 @@
 /* In the library, our dock replaces the native item pane. Keep the
    two native splitters' persisted states and preferred sizes untouched. */
 .dz-open #tabs-deck{flex:1 1 0!important}
+/* Allow the native stacked library layout to fit a magnified viewport. */
+#main-window.dz-library-zoom{min-width:570px;min-height:300px}
+#main-window.dz-library-zoom.stacked{min-height:440px}
+#main-window.dz-library-zoom.stacked #zotero-item-pane:not([collapsed=true]){min-height:205px;max-height:max(46vh,calc(100vh - 300px))}
+#main-window.dz-library-zoom.stacked #zotero-item-pane-content{overflow:clip}
 .dz-open #zotero-pane{overflow:clip!important;container-type:inline-size;container-name:dz-library}
 .dz-open :is(#zotero-item-pane,#zotero-items-splitter,#zotero-tb-toggle-item-pane-stacked){display:none!important}
 .dz-open :is(#zotero-trees,#zotero-layout-switcher,#zotero-items-pane-container,#zotero-items-pane,#zotero-items-toolbar){min-width:0!important}

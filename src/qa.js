@@ -5,6 +5,27 @@ window.runDuzheChecks=async()=>{
  const orig=state.board;
  const temp=newBoard('QA');state.boards.push(temp);state.board=temp.id;
  try{
+  const tab=T.selectedID,prior=state.libraryZoom,context=window.browsingContext;
+  const press=(id,key,opts={})=>$(id).dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true,...opts}));
+  const at=p=>Math.abs(context.fullZoom-p/100)<.001;
+  try{
+   render('');T.select('zotero-pane');await later(200);
+   const items='zotero-items-tree',tree='zotero-collections-tree',search='zotero-tb-search-textbox';
+   check(!press(tree,'0')&&at(100),'libraryReset');
+   check(!press(items,'+',{shiftKey:true})&&!press(search,'=')&&at(120),'libraryZoomIn');
+   check(!press(tree,'-')&&at(110),'libraryZoomOut');
+   check(!press(items,'+',{code:'NumpadAdd'})&&at(120)&&!press(items,'-',{code:'NumpadSubtract'})&&at(110),'libraryNumpad');
+   check(press(tree,'+',{ctrlKey:false})&&press(items,'=',{altKey:true})&&at(110),'libraryOtherKeys');
+   const pop=document.createXULElement('menupopup');readingChoices(menuBuilder(pop));
+   pop.querySelector('[label="文库缩放 · 110%"] [label="放大"]').dispatchEvent(new Event('command'));
+   check(at(120)&&state.libraryZoom===120,'libraryZoomMenu');
+   T.select(tab);await later(300);
+   check(at(100)&&state.libraryZoom===120,'readerScaleIndependent');
+   T.select('zotero-pane');await later(260);
+   check(at(120)&&$('dz-layout-menu').getBoundingClientRect().right<=window.innerWidth+1,'libraryScaleRestored');
+  }finally{
+   state.libraryZoom=prior;T.select(tab);applyLibraryZoom();await later(360);
+  }
   render('board');await later(120);
   const first=insert({text:'draft'});
   const el=activeBoard.node(first);
