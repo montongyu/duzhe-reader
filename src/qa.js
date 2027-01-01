@@ -94,10 +94,40 @@ window.runDuzheChecks=async()=>{
   state.markdownStyle='inline';
   const body='# QA\n\n**中文** $x^2$\n> 原文\n- 实验\n\n| 标题 | 值 |\n| --- | --- |\n| 数据 | 15 |\n\n记录';
   const md=createMarkdown(current(),body);
-  render('editor');await later(500);
+  const noteCfg=docInfo(),prevNote=noteCfg.note,prevZoom=noteCfg.noteZoom;
+  const richNote=new Z.Item('note');richNote.libraryID=current().libraryID;
+  richNote.setNote('<p>笔记缩放</p>');await richNote.saveTx();
+  try{
+   delete noteCfg.markdown;noteCfg.note=richNote.key;noteCfg.lastMarkdown=md.id;noteCfg.noteZoom=100;
+   render('editor');
+   for(let i=0;i<60&&!editor;i++)await later(50);
+   await editor._initPromise;await later(150);
+   const win=editor.querySelector('iframe').contentWindow,doc=win.document;
+   const btn=doc.querySelector('.toolbar .dz-open-md'),content=doc.querySelector('.primary-editor');
+   check(btn?.offsetWidth&&content,'noteMDButton');
+   const font=()=>parseFloat(win.getComputedStyle(content).fontSize);
+   const start=font(),scale=pdf().pdfViewer.currentScale,text=richNote.getNote();
+   const press=(key,code)=>content.dispatchEvent(new win.KeyboardEvent('keydown',{key,code,ctrlKey:true,bubbles:true,cancelable:true}));
+   check(!press('+','NumpadAdd')&&Math.abs(font()-start*1.1)<.1,'richZoom');
+   check(!press('0','Digit0')&&font()===start&&pdf().pdfViewer.currentScale===scale&&richNote.getNote()===text,'richZoomReset');
+   btn.click();await later(500);
+   check(noteCfg.markdown===md.id&&richNote.getNote()===text,'richOpenMarkdown');
+  }finally{
+   noteCfg.note=prevNote;noteCfg.noteZoom=prevZoom;
+   if(editor?.item===richNote)render('');
+   await richNote.eraseTx();
+  }
   const mdInput=box.querySelector('.dz-markdown'),cm=mdInput.mdView;
   const findMD=s=>mdInput.querySelector(s);
   const ctrl=key=>cm.contentDOM.dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey:true,bubbles:true,cancelable:true}));
+  const dZoom=docInfo(),priorZoom=dZoom.noteZoom,pdfScale=pdf().pdfViewer.currentScale;
+  const fontSize=()=>parseFloat(getComputedStyle(cm.contentDOM).fontSize);
+  try{
+   ctrl('0');const base=fontSize();
+   check(!ctrl('+')&&!ctrl('=')&&Math.abs(fontSize()-base*1.2)<.1,'mdZoomIn');
+   check(!ctrl('-')&&Math.abs(fontSize()-base*1.1)<.1,'mdZoomOut');
+   check(!ctrl('0')&&fontSize()===base&&pdf().pdfViewer.currentScale===pdfScale&&md.text===body,'mdZoomReset');
+  }finally{dZoom.noteZoom=priorZoom}
   check(cm.state.doc.toString()===md.text&&findMD('.dz-line-h1')&&findMD('.dz-token-bold')&&findMD('math'),'mdOpen');
   check(findMD('.dz-line-quote')&&findMD('.dz-line-bullet')&&findMD('.dz-table-render td'),'mdInline');
   findMD('.dz-table-render td').dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));await later(100);

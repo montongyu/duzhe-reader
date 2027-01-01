@@ -300,6 +300,62 @@ function stickies(){
  cleanup.push(()=>{clearInterval(t);layer.remove()});
 }
 let editorMenu=null;
+function noteZoom(list,d){
+ const percent=()=>Number.isFinite(d.noteZoom)?clamp(d.noteZoom,60,250):100;
+ function apply(){
+  const scale=percent();
+  const rich=list.querySelector('note-editor iframe')?.contentDocument?.querySelector('.primary-editor');
+  if(rich)rich.style.fontSize=scale===100?'':'calc(var(--font-size) * '+scale/100+')';
+  for(const pane of list.querySelectorAll('.dz-markdown,.dz-mdview')){
+   pane.style.fontSize=scale===100?'':scale+'%';
+   pane.mdView?.requestMeasure();
+  }
+ }
+ function change(step){
+  d.noteZoom=step?clamp(percent()+step,60,250):100;
+  apply();save();
+ }
+ function key(e){
+  if(!e.ctrlKey||e.altKey||e.metaKey||e.isComposing||e.defaultPrevented)return;
+  let step;
+  if(['+','='].includes(e.key)||e.code==='NumpadAdd')step=10;
+  else if(e.key==='-'||e.code==='NumpadSubtract')step=-10;
+  else if(e.key==='0'&&!e.shiftKey)step=0;
+  else return;
+  e.preventDefault();e.stopPropagation();
+  change(step);
+ }
+ // The rich text editor has its own window. Markdown lives in the host document.
+ list.addEventListener('keydown',key,true);
+ return {apply,key,menu:m=>{
+  for(const [label,step,shortcut] of [['放大',10,'Ctrl++'],['缩小',-10,'Ctrl+-'],['恢复默认',0,'Ctrl+0']])
+   m.add(label,()=>change(step)).setAttribute('acceltext',shortcut);
+ },percent};
+}
+async function setupNoteToolbar(host,zoom,openMarkdown){
+ await host._initPromise;
+ if(!host.isConnected||host!==editor)return;
+ const frame=host.querySelector('iframe'),doc=frame.contentDocument;
+ frame.contentWindow.addEventListener('keydown',zoom.key,true);
+ zoom.apply();
+ const start=doc.querySelector('.toolbar .start');
+ if(!start||start.querySelector('.dz-open-md'))return;
+ // Keep all nine buttons on the native toolbar, including in a narrow split.
+ const compact=doc.createElement('style');
+ compact.textContent='@media(max-width:280px){.toolbar .middle{flex-wrap:nowrap;gap:0}'+
+  '.toolbar .middle>:not(:first-child){margin-inline:0!important}'+
+  '.toolbar .start{width:auto}.toolbar .toolbar-button{width:clamp(20px,calc((100vw - 10px)/9),28px)}}';
+ doc.body.append(compact);
+ const md=doc.createElement('button');
+ md.className='toolbar-button dz-open-md';
+ md.type='button';md.textContent='MD';
+ md.style.cssText='font-size:12px;font-weight:600;-moz-window-dragging:no-drag';
+ md.title='打开本篇 Markdown 笔记';
+ md.setAttribute('aria-label',md.title);
+ md.addEventListener('mousedown',e=>e.preventDefault());
+ md.addEventListener('click',guard(openMarkdown));
+ start.append(md);
+}
 async function editNote(p){
  const a=current(),d=docInfo(a),parent=a.parentItem;
  const list=el('div',p,'dz-stack');
@@ -307,6 +363,15 @@ async function editNote(p){
  await Z.Items.loadDataTypes(notes,['itemData','note','tags','relations']);
  if(!p.isConnected)return;
  const md=state.notes.find(n=>n.markdown&&n.id===d.markdown&&n.src.key===a.key);
+ const zoom=noteZoom(list,d);
+ const openMarkdown=()=>{
+  if(!list.isConnected||current()!==a)return;
+  const all=state.notes.filter(n=>n.markdown&&n.src.key===a.key);
+  const last=all.find(n=>n.id===d.lastMarkdown)||all.at(-1);
+  if(last)d.markdown=last.id;
+  else createMarkdown(a,'# '+fileName(a)+'\n\n');
+  render();
+ };
  let mdChoices=null;
  const attachNote=note=>{
   delete d.markdown;mdChoices=null;
@@ -315,6 +380,7 @@ async function editNote(p){
   list.replaceChildren();editor=document.createXULElement('note-editor');
   editor.setAttribute('flex','1');list.append(editor);
   editor.mode='edit';editor.item=note;d.note=note.key;
+  guard(setupNoteToolbar)(editor,zoom,openMarkdown);
   editor.classList.toggle('dz-clean-footer',!state.noteDetails&&!note.getTags().length&&!note.relatedItems.length);save();
  };
  const opts=[['','选择文库笔记…'],...notes.map(n=>[n.key,n.getNoteTitle()||'空白笔记'])];
@@ -328,17 +394,23 @@ async function editNote(p){
  editorMenu=({add,line,group})=>{
   const m={add,line,group};if(mdChoices)mdChoices(m);
   markdownMenu(m,a);add('新建阅读笔记…',create);
+  if(editor||mdChoices)group('笔记缩放 · '+zoom.percent()+'%',zoom.menu);
   if(editor?.item)add('显示标签与关联',()=>{
    state.noteDetails=editor.classList.contains('dz-clean-footer');editor.classList.toggle('dz-clean-footer',!state.noteDetails);save();
   },!editor.classList.contains('dz-clean-footer'));
   if(editor?.item)add('在新窗口打开',()=>ZoteroPane.openNoteWindow(editor.item.id));
   if(notes.length)group('切换笔记',m=>{for(const [key,name] of opts.slice(1))m.add(name,()=>attachNote(byKey(key)),editor?.item?.key===key)});
  };
- if(md)mdChoices=markdownEditor(list,md);
+ if(md){
+  d.lastMarkdown=md.id;
+  mdChoices=markdownEditor(list,md);
+  zoom.apply();
+ }
  else if(note)attachNote(note);
  else{
   list.style.overflow='auto';
   const add=button(list,'新建阅读笔记',create,'新建阅读笔记','item');add.id='dz-create-note';
+  button(list,'打开 Markdown 笔记',openMarkdown,'打开本篇 Markdown 笔记','item');
   for(const [key,name] of opts.slice(1))button(list,name,()=>attachNote(byKey(key)),name,'item');
  }
 }
