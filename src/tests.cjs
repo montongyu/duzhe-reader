@@ -13,7 +13,10 @@ test(['mind'],`
 const nodes=Array.from({length:5000},(_,id)=>({id}));
 const b={nodes,edges:nodes.slice(1).map(n=>({from:n.id-1,to:n.id}))};
 assert.equal(canParent(b,nodes[0],nodes[4999]),false);
-for(const dir of ['right','left','down']){arrange(b,dir);assert.ok(Number.isFinite(nodes.at(-1).y))}
+for(const dir of ['right','left','down','up','both','fish']){arrange(b,dir);assert.ok(Number.isFinite(nodes.at(-1).y))}
+const small={nodes:[{id:1},{id:2},{id:3}],edges:[{from:1,to:2},{from:1,to:3}]};
+arrange(small,'both');assert.ok(small.nodes[1].x>0&&small.nodes[2].x<0);
+arrange(small,'fish');assert.ok(small.nodes[1].y<small.nodes[0].y&&small.nodes[2].y>small.nodes[0].y);
 b.edges.push({from:4999,to:0});assert.equal(forest(b).list.length,5000);
 `);
 

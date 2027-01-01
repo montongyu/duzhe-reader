@@ -1,6 +1,6 @@
 const historyMap=new Map();
 function history(b){if(!historyMap.has(b.id))historyMap.set(b.id,{past:[],future:[]});return historyMap.get(b.id)}
-const snapshot=b=>JSON.stringify({nodes:b.nodes,edges:b.edges},(k,v)=>k==='draft'?undefined:v);
+const snapshot=b=>JSON.stringify({nodes:b.nodes,edges:b.edges,direction:b.direction||'right'},(k,v)=>k==='draft'?undefined:v);
 function checkpoint(b){
  let h=history(b);h.past.push(snapshot(b));h.future=[];
  while(h.past.length>24||h.past.length>1&&h.past.reduce((n,s)=>n+s.length,0)>12000000)h.past.shift();
@@ -139,7 +139,8 @@ function canvas(p){
    m.group('主题图标',g=>{for(const symbol of ['','★','✓','?','!','◆','⚑'])g.add(symbol||'无',()=>{checkpoint(b);n.symbol=symbol;draw()},(n.symbol||'')===symbol)});
   }
   m.group('思维导图',g=>{
-   for(const [dir,l] of [['right','向右展开'],['left','向左展开'],['down','向下展开']])g.add(l,()=>tree(dir));
+   for(const [dir,l] of [['right','向右展开'],['left','向左展开'],['down','向下展开'],['up','向上展开'],['both','双侧展开'],['fish','鱼骨图']])g.add(l,()=>tree(dir));
+   g.group('按层级着色',sub=>{for(const [code,name] of [['ocean','海蓝'],['autumn','秋日'],['','清除颜色']])sub.add(name,()=>{themeTree(b,code);draw()})});
    g.add('展开所有分支',()=>{checkpoint(b);b.nodes.forEach(n=>n.fold=false);draw();fit()});
    g.add('大纲视图',()=>{
     const pane=el('div',stage,'dz-outline dz-scroll');
@@ -305,12 +306,13 @@ function canvas(p){
  function wires(){
   const svg=world.firstChild;svg.replaceChildren();
   const lookup=new Map(b.nodes.map(n=>[n.id,n])),heights=new Map(b.nodes.map(n=>[n.id,node(n)?.offsetHeight||70]));
+  const roots=b.direction==='fish'?new Set(forest(b).list.filter(v=>!v.parent).map(v=>v.node.id)):null;
   for(const edge of b.edges){
    if(hidden.has(edge.from)||hidden.has(edge.to))continue;
    const a=lookup.get(edge.from),d=lookup.get(edge.to);if(!a||!d)continue;
    const x=a.x+(a.w||220)/2,y=a.y+heights.get(a.id)/2,u=d.x+(d.w||220)/2,v=d.y+heights.get(d.id)/2,m=(x+u)/2;
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-   path.setAttribute('d',edge.style==='line'?'M'+x+','+y+' L'+u+','+v:'M'+x+','+y+' C'+m+','+y+' '+m+','+v+' '+u+','+v);svg.append(path);
+   path.setAttribute('d',roots?.has(a.id)?'M'+x+','+y+' H'+(u-42)+' L'+u+','+v:edge.style==='line'?'M'+x+','+y+' L'+u+','+v:'M'+x+','+y+' C'+m+','+y+' '+m+','+v+' '+u+','+v);svg.append(path);
    if(edge.style==='dash')path.style.strokeDasharray='6 5';
    path.oncontextmenu=e=>{e.stopPropagation();popupMenu(stage,pop=>{
     for(const [v,label] of [['curve','曲线'],['line','直线'],['dash','虚线']])menuBuilder(pop).add(label,()=>{checkpoint(b);edge.style=v;wires();save()},(edge.style||'curve')===v);

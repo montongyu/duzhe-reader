@@ -92,6 +92,8 @@ window.runDuzheChecks=async()=>{
   const copies=pasteCards(temp,clip,{x:580,y:100});
   check(copies.length===2&&temp.edges.some(e=>e.from===copies[0].id&&e.to===copies[1].id),'pasteGraph');
   alignCards(copies,'x');check(copies[0].x===copies[1].x,'batchAlign');
+  render('board');temp.direction='fish';arrange(temp,'fish');activeBoard.draw();
+  check(activeBoard.stage.querySelector('path')?.getAttribute('d').includes(' H'),'fishbone');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
