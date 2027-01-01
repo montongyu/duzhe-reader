@@ -97,7 +97,7 @@ function setupToolbar(){
  const hints={shelf:'文献',margin:'页边笔记',sticky:'便利贴',editor:'阅读笔记',board:'画布',compare:'双文献对读',study:'笔记与画布',space:'工作区'};
  for(const [id,name] of Object.entries(modeLabels)){
   const b=button(bar,name,()=>render(mode===id?'':id),hints[id]);b.dataset.id=id;
-  b.setAttribute('aria-label',hints[id]);b.draggable=true;
+  b.setAttribute('aria-label',hints[id]);b.draggable=true;enablePanelDrag(b,id);
   b.style.setProperty('--glyph','url("chrome://zotero/skin/16/universal/'+glyphs[id]+'.svg")');
   b.ondragstart=e=>e.dataTransfer.setData('application/x-duzhe-toolbar',id);
   b.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-duzhe-toolbar'))e.preventDefault()};
@@ -218,10 +218,11 @@ function width(){
 }
 function resize(){
  if(!mode)return;if(mode==='compare'&&state.vertical&&secondary){box.style.width='100%';return}
- box.style.width=state.full&&mode==='board'?'100%':width()+'px';
+ box.style.width=expandedPanel||state.full&&mode==='board'?'100%':width()+'px';
 }
 function render(m=mode){
  if(m&&focusMode)immersive(false);
+ if(m!==mode||!current())expandedPanel=false;
  generation++;
  if(editor?.isConnected)editor.saveSync();
  activeBoard?.finishCard();
@@ -230,7 +231,7 @@ function render(m=mode){
  box.dataset.mode=m;
  box.style.order=isLeft()?'-2':'';
  split.style.order=isLeft()?'-1':'';
- const full=m==='board'&&state.full,overlay=m==='sticky'&&!!current();
+ const full=expandedPanel||m==='board'&&state.full,overlay=m==='sticky'&&!!current();
  document.documentElement.classList.toggle('dz-open',!!m);
  box.style.display=m&&!overlay?'flex':'none';
  split.style.display=m&&!full&&!overlay?'block':'none';
@@ -289,8 +290,11 @@ async function boot(){
  const refresh=guard(()=>{
   const key=current()?.key;
   if(lastTab!==T.selectedID||key!==prevItem){
+   const swapped=key&&prevItem!==key&&(!mode||prevItem&&mode!=='space'&&mode!=='compare');
    lastTab=T.selectedID;prevItem=key;prevPage=-1;
    if(key){let a=current();docInfo(a).last=Date.now();save()}
+   expandedPanel=false;
+   if(swapped&&applyPaperLayout(docInfo().layout))return;
    if(mode==='space'&&box.firstChild?.dataset.grid)openGrid();
    else if(mode&&!(mode==='board'&&state.full))render();else updateToolbar();
   }

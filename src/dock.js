@@ -1,7 +1,7 @@
 function dockMenu({add,group}){
  if(!current()||!['study','editor','board','compare','margin'].includes(mode))return;
  group('面板位置',m=>{
-  const key=mode;
+  const key=mode;panelMenu(m);m.line();
   if(!(key==='compare'&&state.vertical))for(const [pos,text] of [['left','左侧'],['right','右侧']]){
    m.add(text,()=>{(state.docks??={})[key]=pos;render()},(state.docks?.[key]||'right')===pos);
   }
@@ -57,4 +57,50 @@ function anchorsMenu(m,d,right){
   });
   g.add('清除本组同步点',()=>{delete d.anchors[right.key];save()});
  });
+}
+
+let expandedPanel=false;
+function paperLayout(){
+ return {mode,width:{...state.width},docks:{...state.docks},ratio:state.ratio,across:state.across,flip:state.flip,vertical:state.vertical,compareHeight:state.compareHeight,pairRatio:state.pairRatio,companion:state.companion,flipPair:state.flipPair,board:board().id};
+}
+function applyPaperLayout(v){
+ if(!v||!Object.hasOwn(modeLabels,v.mode))return false;
+ const {mode:m,board:id,...options}=v;
+ Object.assign(state,options,{docks:{...v.docks},width:{...v.width}});
+ if(state.boards.some(b=>b.id===id))state.board=id;
+ state.full=false;render(m);return true;
+}
+function panelMenu(m){
+ const d=docInfo();
+ if(mode!=='compare'&&mode!=='board')m.add(expandedPanel?'还原面板':'最大化面板',()=>{expandedPanel=!expandedPanel;render()});
+ m.add('为本篇记住当前布局',()=>{d.layout=paperLayout();save();toast('下次打开本篇时恢复此布局')});
+ if(d.layout)m.add('取消本篇布局记忆',()=>{delete d.layout;save()});
+ m.add('在新窗口打开当前 PDF',()=>Z.Reader.open(current().id,{pageIndex:page()},{openInWindow:true}));
+}
+function dropPanel(id,x,y){
+ const left=x<window.innerWidth/2;
+ let key=id;
+ if((id==='board'||id==='editor')&&['editor','board','study'].includes(mode)&&mode!==id){
+  key='study';state.across=Math.abs(x/window.innerWidth-.5)>Math.abs(y/window.innerHeight-.5);
+  state.flip=(id==='board')===(state.across?left:y<window.innerHeight/2);
+ }
+ if(id==='compare')state.vertical=false;
+ (state.docks??={})[key]=left?'left':'right';state.full=false;expandedPanel=false;render(key);
+}
+function enablePanelDrag(b,id){
+ if(!['margin','board','editor','study','compare'].includes(id))return;
+ let over;
+ b.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.shiftKey||!current())return;
+  e.preventDefault();b.setPointerCapture(e.pointerId);
+  over=el('div',document.documentElement,'dz-placement');
+  b.onpointermove=ev=>{over.style.left=ev.clientX<window.innerWidth/2?'0':'50vw'};
+  b.onpointermove(e);
+  b.onlostpointercapture=()=>{over?.remove();over=null;b.onpointermove=null};
+  b.onpointerup=ev=>{
+   b.onpointerup=null;
+   if(over&&ev.clientY>bar.getBoundingClientRect().bottom)dropPanel(id,ev.clientX,ev.clientY);
+  };
+ });
+ b.addEventListener('click',e=>{if(e.shiftKey)e.stopImmediatePropagation()},true);
 }

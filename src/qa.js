@@ -83,6 +83,11 @@ window.runDuzheChecks=async()=>{
   mdInput.value='changed';mdInput.dispatchEvent(new Event('input'));
   check(md.versions.length===1&&cardBody({note:md.id})==='changed','mdLink');
   state.notes.pop();delete docInfo().markdown;render('');
+  const previous=paperLayout();
+  dropPanel('editor',10,220);dropPanel('board',10,220);
+  check(mode==='study'&&isLeft(),'dropLayout');
+  const cfg=paperLayout();render('');applyPaperLayout(cfg);check(mode==='study'&&isLeft(),'paperMemory');
+  state.docks=previous.docks;state.across=previous.across;state.flip=previous.flip;render('');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
