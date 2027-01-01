@@ -91,7 +91,7 @@ async function dropCard(dt,pt){
  }
  if(text)insert({text},pt);
 }
-function capture(){
+function capture(copy=false){
  const r=reader(),fr=frame(r);if(!fr)return toast('请先打开 PDF');
  const over=el('div',document.documentElement,'dz-layer');
  over.style.cssText='pointer-events:auto;cursor:crosshair;background:#1231;z-index:6000';
@@ -101,8 +101,9 @@ function capture(){
  window.addEventListener('keydown',exit,true);cleanup.push(stop);
  let x,y;
  drag(over,(u,v)=>Object.assign(rect.style,{left:Math.min(x,x+u)+'px',top:Math.min(y,y+v)+'px',width:Math.abs(u)+'px',height:Math.abs(v)+'px'}),guard(()=>{
-  let b=rect.getBoundingClientRect();stop();if(b.width<8||b.height<8)return;
-  const found=grab(b,r,fr);
+  if(!over.isConnected)return;let b=rect.getBoundingClientRect();stop();if(b.width<8||b.height<8)return;
+  const found=grab(b,r,fr,copy===true);
+  if(copy===true&&found){copyScreenshot(found.image);toast("已复制截图");return}
   if(found)activeBoard?.center(found);
   toast(found?'截图已添加':'请在同一页内框选',!found);
  }),e=>{x=e.clientX;y=e.clientY});
@@ -355,7 +356,7 @@ function canvas(p){
  activeBoard={update,finishCard,choices,draw,fit,stage,node,center,zoom,drop:dropCard};draw();
 }
 
-function grab(b,r=reader(),fr=frame(r)){
+function grab(b,r=reader(),fr=frame(r),raw=false){
   const out=r._iframe.getBoundingClientRect(),inner=fr.getBoundingClientRect();
   let app=pdf(r);
   for(const pg of app.pdfViewer._pages.map((view,index)=>({view,id:index+1}))){
@@ -364,7 +365,7 @@ function grab(b,r=reader(),fr=frame(r)){
    if(xx<0||yy<0||xx+b.width>cr.width+2||yy+b.height>cr.height+2)continue;
    let c=el('canvas'),s=cv.width/cr.width;c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);
    c.getContext('2d').drawImage(cv,xx*s,yy*s,c.width,c.height,0,0,c.width,c.height);
-   return insert({image:c.toDataURL('image/png'),src:{key:r._item.key,page:pg.id-1}});
+   const shot={image:c.toDataURL('image/png'),src:{key:r._item.key,page:pg.id-1}};return raw?shot:insert(shot);
 
   }
 

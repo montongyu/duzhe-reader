@@ -67,6 +67,12 @@ window.runDuzheChecks=async()=>{
   const safe=await readWorkspace(path);
   check(safe.notes[0].text==='retained'&&safe.notes[0].missingImage===placeholder&&!safe.notes[0].image,'missingAsset');
   await storeWorkspace(payload,path);
+  const oldTone=state.tone;
+  state.tone='warm';paintPaper();check(pdf().pdfViewer.viewer.style.filter.includes('sepia'),'warm');
+  state.tone=oldTone;paintPaper();trackPage();check(cursor>=0,'recentPages');
+  immersive(true);check(focusMode&&$('titlebar').getBoundingClientRect().height===0,'focus');immersive(false);
+  const c=document.createElementNS(H,'canvas');c.width=c.height=8;
+  check(screenshotTransfer(c.toDataURL('image/png')),'nativeImage');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);

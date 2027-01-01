@@ -132,3 +132,5 @@
 
 #dz-bar .has-icon::before{content:'';background:var(--glyph) center/16px no-repeat;width:16px;height:16px;fill:currentColor;-moz-context-properties:fill,fill-opacity}
 #dz-bar .has-icon:not(:empty)::before{margin-inline-end:4px}
+
+:root.dz-focus #titlebar{display:none!important}

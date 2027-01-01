@@ -1,0 +1,99 @@
+let focusMode=false,lastActivity=Date.now(),recentPages=[],cursor=-1,travelling=false;
+const tones={normal:['原色',''],warm:['暖纸','sepia(.21) brightness(.96)'],green:['浅绿','sepia(.19) hue-rotate(73deg) brightness(.94)'],night:['夜间','invert(.91) hue-rotate(180deg)']};
+function paintPaper(r=reader()){
+ const v=pdf(r)?.pdfViewer?.viewer;if(!v)return;
+ const filter=tones[state.tone]?.[1]||'';
+ if(v.style.filter!==filter)v.style.filter=filter;
+}
+function immersive(on){
+ focusMode=!!on&&!!current();
+ document.documentElement.classList.toggle('dz-focus',focusMode);
+ if(focusMode&&mode)render('');
+ window.dispatchEvent(new Event('resize'));
+}
+async function travel(delta){
+ const pos=cursor+delta,src=recentPages[pos];if(!src||travelling)return;
+ travelling=true;
+ try{await jump(src);cursor=pos;await later(600)}finally{travelling=false}
+}
+function trackPage(){
+ if(!current()||travelling)return;
+ const src=source(),old=recentPages[cursor];
+ if(old?.key===src.key&&old.page===src.page)return;
+ recentPages.splice(cursor+1);recentPages.push(src);
+ if(recentPages.length>150)recentPages.shift();cursor=recentPages.length-1;
+}
+const actions={
+ menu:['阅读布局','M',()=>layoutMenu(bar)],single:['单栏阅读','0',()=>render('')],
+ note:['新建笔记','N',()=>{if(current())addNote()}],
+ focus:['沉浸阅读','I',()=>immersive(!focusMode)],full:['全屏','F11',()=>{window.fullScreen=!window.fullScreen}],
+ back:['上一阅读位置','ArrowLeft',()=>travel(-1)],forward:['下一阅读位置','ArrowRight',()=>travel(1)],
+ copy:['复制 PDF 区域','J',()=>capture(true)],
+ ...Object.fromEntries(Object.entries(modeLabels).map(([k,n])=>[k,[n,'',()=>render(mode===k?'':k)]]))
+};
+function binding(k){return state.shortcuts?.[k]??actions[k][1]}
+function keys(k){const key=binding(k);return !key?'':key==='F11'?key:'Alt+'+key}
+function readingChoices(m){
+ m.group('阅读与显示',sub=>{
+  for(const k of ['focus','full','back','forward','copy']){
+   const [label,,action]=actions[k];sub.add(label,action,k==='focus'?focusMode:k==='full'?window.fullScreen:undefined).setAttribute('acceltext',keys(k));
+  }
+  sub.group('纸张颜色',t=>{for(const [id,[label]] of Object.entries(tones))t.add(label,()=>{state.tone=id;paintPaper();paintPaper(secondary);save()},(state.tone||'normal')===id)});
+  if(current()){
+   const d=docInfo();sub.line();
+   sub.add('阅读统计…',()=>alert('当前文献  '+(page()+1)+' / '+(pdf()?.pagesCount||'?')+' 页\n活跃阅读约 '+Math.round((d.seconds||0)/60)+' 分钟\n所有文献约 '+Math.round(Object.values(state.docs).reduce((s,r)=>s+(r.seconds||0),0)/60)+' 分钟'));
+  }
+ });
+ m.group('快捷键',sub=>{
+  for(const [id,[title]] of Object.entries(actions))sub.add(title,()=>{
+   let v=prompt('输入 Alt 组合键的字母或数字，也可填 ArrowLeft、ArrowRight 或 F11。留空禁用。',binding(id));
+   if(v===null)return;v=v.trim().toUpperCase();
+   if(!/^(?:[A-Z0-9]|ARROWLEFT|ARROWRIGHT|F11)?$/.test(v))return toast('不支持这个快捷键');
+   if(v&&Object.keys(actions).some(k=>k!==id&&binding(k).toUpperCase()===v))return toast('快捷键已使用');
+   (state.shortcuts??={})[id]=v;save();
+  }).setAttribute('acceltext',keys(id));
+  sub.line();sub.add('恢复默认快捷键',()=>{delete state.shortcuts;save()});
+ });
+}
+function startReading(){
+ const seen=new WeakSet();
+ const activity=()=>{lastActivity=Date.now()};
+ function keydown(e){
+  activity();
+  if(e.key==='Escape'&&focusMode){immersive(false);e.preventDefault();return}
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.isComposing||e.defaultPrevented||!e.key)return;
+  const name=e.key.toUpperCase();
+  if(name==='F11'?e.altKey:!e.altKey)return;
+  const id=Object.keys(actions).find(k=>binding(k).toUpperCase()===name);
+  if(!id)return;
+  e.preventDefault();e.stopPropagation();guard(actions[id][2])();
+ }
+ function watch(w){
+  if(!w||seen.has(w))return;seen.add(w);
+  for(const name of ['pointerdown','wheel','pointermove'])w.addEventListener(name,activity,true);
+  w.addEventListener('keydown',keydown,true);
+ }
+ watch(window);
+ let elapsed=0;
+ const timer=setInterval(()=>{
+  if(!current()){if(focusMode)immersive(false);return}
+  for(const r of [reader(),secondary].filter(Boolean)){paintPaper(r);watch(frame(r)?.contentWindow)}
+  if(!pdf()?.pagesCount)return;
+  trackPage();
+  if(!document.hasFocus()||Date.now()-lastActivity>120000)return;
+  const d=docInfo();d.seconds=(d.seconds||0)+1;
+  if(++elapsed%30===0)save();
+ },1000);
+ window.addEventListener('unload',()=>clearInterval(timer),{once:true});
+}
+function screenshotTransfer(image){
+ const ci=Components.interfaces,cc=Components.classes;
+ const pixels=Uint8Array.from(atob(image.split(',')[1]),c=>c.charCodeAt(0));
+ const img=cc['@mozilla.org/image/tools;1'].getService(ci.imgITools).decodeImageFromArrayBuffer(pixels.buffer,'image/png');
+ const data=cc['@mozilla.org/widget/transferable;1'].createInstance(ci.nsITransferable);
+ data.init(null);data.addDataFlavor('application/x-moz-nativeimage');data.setTransferData('application/x-moz-nativeimage',img);return data;
+}
+function copyScreenshot(img){
+ const ci=Components.interfaces;
+ Components.classes['@mozilla.org/widget/clipboard;1'].getService(ci.nsIClipboard).setData(screenshotTransfer(img),null,ci.nsIClipboard.kGlobalClipboard);
+}

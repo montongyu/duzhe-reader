@@ -8,7 +8,7 @@ using System.Reflection;
 using Microsoft.Win32;
 using System.Collections.Generic;
 [assembly:AssemblyTitle("读者 安装与维护")]
-[assembly:AssemblyVersion("2.1.0.0")]
+[assembly:AssemblyVersion("2.2.0.0")]
 class Setup {
  const string marker="DuzheReader-local-1";
  const string reg=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\DuzheReader";
@@ -64,7 +64,7 @@ class Setup {
   catch{if(Directory.Exists(old)&&!Directory.Exists(target))Directory.Move(old,target);throw;}
   Links(false);
   if(!trial)using(var key=Registry.CurrentUser.CreateSubKey(reg)){
-   key.SetValue("DisplayName","读者");key.SetValue("DisplayVersion","2.1.0");key.SetValue("InstallLocation",target);
+   key.SetValue("DisplayName","读者");key.SetValue("DisplayVersion","2.2.0");key.SetValue("InstallLocation",target);
    key.SetValue("DisplayIcon",Path.Combine(target,exe));key.SetValue("UninstallString","\""+Path.Combine(target,un)+"\"");
   }
  }
@@ -116,7 +116,7 @@ class Setup {
     if(!trial&&MessageBox.Show("卸载读者？所有文献、附件、笔记和配置都会保留。","卸载读者",MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return 0;
     Remove();if(!trial)MessageBox.Show("已卸载读者，文库已保留。","读者");return 0;
    }
-   if(!trial&&MessageBox.Show("为当前用户安装读者 2.1.0 并创建快捷方式？\r\n\r\n"+target+"\r\n\r\n将沿用读者的本地文库。","安装读者",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return 0;
+   if(!trial&&MessageBox.Show("为当前用户安装读者 2.2.0 并创建快捷方式？\r\n\r\n"+target+"\r\n\r\n将沿用读者的本地文库。","安装读者",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return 0;
    Install();if(!trial&&MessageBox.Show("安装完成，立即打开读者？","读者",MessageBoxButtons.YesNo)==DialogResult.Yes)Process.Start(Path.Combine(target,exe));
    return 0;
   }catch(Exception e){if(trial)File.WriteAllText(Path.Combine(args[1],"error.txt"),e.ToString());else MessageBox.Show(e.Message,"读者",MessageBoxButtons.OK,MessageBoxIcon.Warning);return 1;}
