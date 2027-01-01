@@ -138,3 +138,7 @@
 .dz-md{border-collapse:collapse;max-width:100%}
 .dz-md :is(td,th){border:1px solid var(--fill-quarternary);padding:3px 6px;overflow-wrap:anywhere}
 .dz-float:is(:hover,:focus-within){opacity:1!important}
+
+#dz-box textarea.dz-markdown{flex:1;resize:none;border:none;border-radius:0;padding:14px;line-height:1.7;min-height:0;width:100%;box-sizing:border-box}
+.dz-mdview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;padding:14px}
+.dz-mdview :is(h1,h2,h3,h4){margin:6px 0;line-height:1.4}

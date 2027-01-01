@@ -191,7 +191,7 @@ function spaces(p){
    const t=[(n.layout||n).tags,n.text,n.quote,citation(n.src)].filter(Boolean).join(' · ');
    if(!t.toLowerCase().includes(field.value.toLowerCase()))continue;
    if(++count>limit){button(section,'加载更多',()=>{limit+=100;draw()});break}
-   button(section,t.slice(0,140),async()=>{await jump(n.src);render('margin')},t,'item');
+   button(section,t.slice(0,140),async()=>{await jump(n.src);if(n.markdown){docInfo(byKey(n.src.key)).markdown=n.id;render('editor')}else render('margin')},t,'item');
   }
  }
  field.oninput=draw;draw();

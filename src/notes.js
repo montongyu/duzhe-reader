@@ -153,7 +153,7 @@ function card(n,p,sticky=false){
 }
 function margin(p){
  const pane=el('div',p,'dz-paper'),a=current();
- const list=entries(a),cards=list.map(n=>[card(n,pane),n]);
+ const list=entries(a).filter(n=>!n.markdown),cards=list.map(n=>[card(n,pane),n]);
  pane.oncontextmenu=e=>{if(e.target===pane)popupMenu(pane,pop=>menuBuilder(pop).add('新建页边笔记',()=>addNote()),e)};
  const signature=ns=>JSON.stringify(ns.map(n=>[n.id,n.it?n.text:'',n.quote,n.color,n.src.rect]));
  let fingerprint=signature(list),highlight;
@@ -162,7 +162,7 @@ function margin(p){
  let i=0;
  function update(){
   if(!pane.isConnected)return;
-  if(++i%12===0&&current()===a&&signature(entries(a))!==fingerprint&&!pane.contains(document.activeElement)){render();return}
+  if(++i%12===0&&current()===a&&signature(entries(a).filter(n=>!n.markdown))!==fingerprint&&!pane.contains(document.activeElement)){render();return}
   const top=pane.getBoundingClientRect().top;
   let bottom=8;
   const selected=reader()?._internalReader?._state?.selectedAnnotationIDs?.[0];
@@ -197,7 +197,7 @@ function margin(p){
 function stickies(){
  box.style.display='none';split.style.display='none';
  const layer=el('div',document.documentElement,'dz-layer');
- const notes=entries(),item=current();
+ const notes=entries().filter(n=>!n.markdown),item=current();
  const cards=notes.filter(n=>!(n.layout||n).hidden).sort((a,b)=>Number((b.layout||b).top!==undefined)-Number((a.layout||a).top!==undefined)).map((n,i)=>{
   let d=n.layout||n,x=card(n,layer,true);
   x.style.width=(d.width||246)+'px';
@@ -225,7 +225,7 @@ function stickies(){
  });
  let rounds=0;
  let t=setInterval(guard(()=>{
-  if(++rounds%12===0&&current()===item&&!layer.contains(document.activeElement)&&entries(item).map(n=>n.id).join()!==notes.map(n=>n.id).join()){render();return}
+  if(++rounds%12===0&&current()===item&&!layer.contains(document.activeElement)&&entries(item).filter(n=>!n.markdown).map(n=>n.id).join()!==notes.map(n=>n.id).join()){render();return}
   const used=[];cards.forEach(f=>f(used));
  }),120);
  cleanup.push(()=>{clearInterval(t);layer.remove()});
@@ -237,7 +237,10 @@ async function editNote(p){
  const notes=(await Z.Items.getAll(a.libraryID,false,false)).filter(x=>x.isNote()&&!x.deleted);
  await Z.Items.loadDataTypes(notes,['itemData','note']);
  if(!p.isConnected)return;
+ const md=state.notes.find(n=>n.markdown&&n.id===d.markdown&&n.src.key===a.key);
+ let mdChoices=null;
  const attachNote=note=>{
+  delete d.markdown;mdChoices=null;
   if(editor)editor.saveSync();
   list.replaceChildren();editor=document.createXULElement('note-editor');
   editor.setAttribute('flex','1');list.append(editor);
@@ -249,14 +252,16 @@ async function editNote(p){
   let it=new Z.Item('note');it.libraryID=a.libraryID;
   if(parent)it.parentID=parent.id;
   it.setNote('<h2>'+Z.Utilities.htmlSpecialChars(label(parent||a))+'</h2><p></p>');
-  await it.saveTx();d.note=it.key;save();render();
+  await it.saveTx();delete d.markdown;d.note=it.key;save();render();
  };
  editorMenu=({add,line,group})=>{
-  add('新建阅读笔记…',create);
+  const m={add,line,group};if(mdChoices)mdChoices(m);
+  markdownMenu(m,a);add('新建阅读笔记…',create);
   if(editor?.item)add('在新窗口打开',()=>ZoteroPane.openNoteWindow(editor.item.id));
   if(notes.length)group('切换笔记',m=>{for(const [key,name] of opts.slice(1))m.add(name,()=>attachNote(byKey(key)),editor?.item?.key===key)});
  };
- if(note)attachNote(note);
+ if(md)mdChoices=markdownEditor(list,md);
+ else if(note)attachNote(note);
  else{
   list.style.overflow='auto';
   const add=button(list,'新建阅读笔记',create,'新建阅读笔记','item');add.id='dz-create-note';

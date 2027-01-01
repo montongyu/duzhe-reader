@@ -77,6 +77,12 @@ window.runDuzheChecks=async()=>{
   check(avoidOverlap(200,80,200,80,occupied,660,600)[1]>=160,'avoid');
   formatted(preview,'|a|b|\n|---|---|\n|1|2|');check(preview.querySelectorAll('td').length===2,'table');
   const dup=copyToPage({src:source(),text:'copy'},2);check(dup.src.page===1,'pageCopy');state.notes.pop();
+  const md=createMarkdown(current(),'# QA\n\n**ok**');
+  render('editor');await later(400);
+  const mdInput=box.querySelector('.dz-markdown');check(mdInput&&mdInput.value===md.text,'mdOpen');
+  mdInput.value='changed';mdInput.dispatchEvent(new Event('input'));
+  check(md.versions.length===1&&cardBody({note:md.id})==='changed','mdLink');
+  state.notes.pop();delete docInfo().markdown;render('');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);
