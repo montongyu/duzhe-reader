@@ -9,6 +9,7 @@
 #dz-bar button:active{background:var(--fill-quarternary)}
 #dz-layout-slot{display:flex;align-items:center;flex:none;padding-inline:1px 4px;background:var(--material-tabbar);-moz-window-dragging:no-drag}
 #dz-layout-slot #dz-layout-menu{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:1px 6px;border:var(--material-border-quarternary);border-radius:4px;background:var(--material-background50)}
+#dz-layout-slot #dz-md-toggle{margin-inline-end:3px;padding-inline:7px;color:var(--ink)}
 #dz-layout-menu::after{content:'';width:8px;height:8px;background:url("chrome://zotero/skin/8/universal/chevron-8.svg") center/contain no-repeat;fill:var(--fill-secondary);-moz-context-properties:fill}
 #dz-layout-slot #dz-layout-menu:hover{background:var(--fill-quinary)}
 #dz-layout-slot #dz-layout-menu:is(:active,[aria-expanded=true]){background:var(--fill-quarternary)}
@@ -221,20 +222,36 @@
 
 .dz-markdown{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
 .dz-markdown .cm-editor{flex:1;min-width:0;max-width:100%;outline:none!important;color:var(--ink)}
-.dz-markdown .cm-editor .cm-scroller{font:inherit;line-height:1.7;overflow:auto;scrollbar-width:thin}
-.dz-markdown .cm-editor .cm-content{padding:14px;caret-color:var(--ink);tab-size:4;user-select:text;min-width:0}
+.dz-markdown .cm-editor .cm-scroller{font:inherit;line-height:1.8;overflow:auto;scrollbar-width:thin}
+.dz-markdown .cm-editor .cm-content{padding:14px clamp(14px,3%,28px) 32px;caret-color:var(--ink);tab-size:4;user-select:text;min-width:0}
 .dz-markdown .cm-content .cm-line{padding:0;overflow-wrap:anywhere}
-.dz-markdown .cm-line:is(.dz-line-h1,.dz-line-h2,.dz-line-h3,.dz-line-h4){font-weight:600;line-height:1.5;padding-block:5px}
-.dz-line-h1{font-size:1.35em}
-.dz-line-h2{font-size:1.18em}
-.dz-line-h3{font-size:1.06em}
+.dz-markdown[data-style=source] .cm-scroller{font-family:Consolas,monospace}
+.dz-markdown .cm-line:is(.dz-line-h1,.dz-line-h2,.dz-line-h3,.dz-line-h4,.dz-line-h5,.dz-line-h6),
+.dz-mdview :is(h1,h2,h3,h4,h5,h6){font-weight:600;line-height:1.45;padding-block:9px 5px;margin:0}
+.dz-line-h1,.dz-mdview h1{font-size:1.58em}
+.dz-line-h2,.dz-mdview h2{font-size:1.32em}
+.dz-line-h3,.dz-mdview h3{font-size:1.15em}
+.dz-line-h4,.dz-mdview h4{font-size:1.05em}
+.dz-line-h5,.dz-mdview h5{font-size:1em}
+.dz-line-h6,.dz-mdview h6{font-size:.96em;color:var(--soft)}
+.dz-markdown .cm-line:is(.dz-line-h1,.dz-line-h2),.dz-mdview :is(h1,h2){border-bottom:var(--material-border)}
+.dz-token-highlight{border-radius:2px;background:color-mix(in srgb,#ffca28 32%,transparent);color:inherit}
+.dz-token-strike,.dz-token-done{text-decoration:line-through}
+.dz-token-done,.dz-token-number{color:var(--soft)}
+.dz-equation{text-align:center;padding:8px 0;overflow-x:auto;scrollbar-width:thin;white-space:pre-wrap}
+.dz-equation math{margin:0 auto}
+.dz-rule{border:0;border-top:var(--material-border);margin:0}
+.dz-rule-render,.dz-mdview .dz-rule{padding-block:12px}
+.dz .dz-task-render input,.dz .dz-task input,.dz-float .dz-task input{appearance:auto;vertical-align:middle;width:1em;height:1em;margin:0 .5em 2px 0;padding:0;accent-color:var(--color-accent)}
+.dz .dz-task-render input{cursor:pointer}
+.dz-token-code{padding:1px 3px}
 .dz-token-bold{font-weight:700}
 .dz-token-italic{font-style:italic}
 .dz-token-syntax{color:var(--fill-tertiary);font-weight:normal}
 .dz-token-math,.dz-token-code,.dz-line-raw{font:.96em/1.7 Consolas,monospace;background:var(--fill-quinary);border-radius:3px}
 .dz-token-cite{color:var(--blue);cursor:pointer}
 .dz-token-cite:hover{text-decoration:underline}
-.dz-markdown .cm-content .dz-line-quote{border-left:2px solid var(--blue);padding-left:10px;color:var(--soft)}
+.dz-markdown .cm-content .dz-line-quote,.dz .dz-mdview blockquote{border-inline-start:3px solid var(--fill-tertiary);padding-inline:10px;color:var(--soft);background:var(--fill-quinary)}
 .dz-markdown .cm-content .dz-line-bullet{padding-left:17px;position:relative}
 .dz-line-bullet::before{content:'•';position:absolute;left:3px;color:var(--soft)}
 .dz-rendered{cursor:text;user-select:none}
@@ -242,8 +259,7 @@
 .dz-table-render .dz-md{width:100%;white-space:normal}
 .dz-markdown .dz-code{margin:0;overflow-wrap:anywhere}
 .dz .dz-markdown .cm-editor .cm-content:focus{outline:none}
-.dz-mdview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;padding:14px}
-.dz-mdview :is(h1,h2,h3,h4){margin:6px 0;line-height:1.4}
+.dz-mdview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;padding:14px}
 
 .dz-placement{position:fixed;inset:76px auto 0 0;width:50vw;background:color-mix(in srgb,var(--color-accent) 12%,transparent);border:1px solid var(--color-accent);z-index:5000;pointer-events:none}
 
@@ -300,21 +316,20 @@
 #dz-box note-editor.dz-clean-footer #links-container{display:none}
 #dz-box .dz-mdview.live{border-top:var(--material-panedivider);background:var(--material-background)}
 #dz-box .dz-markdown,.dz-mdview{tab-size:4;scrollbar-width:thin}
-.dz-mdview :is(h1,h2,h3,h4){font-weight:600;line-height:1.45;margin-block:10px 5px}
-.dz-mdview h1{font-size:1.35em}
-.dz-mdview h2{font-size:1.18em}
-.dz-mdview h3{font-size:1.06em}
 .dz-mdview :first-child{margin-top:0}
 :is(.dz,.dz-float) blockquote{margin:5px 0;padding:3px 9px;border-inline-start:2px solid var(--color-accent);color:var(--soft)}
 :is(.dz,.dz-float) :is(.dz-code,code){font: .95em/1.5 Consolas,monospace;background:var(--fill-quinary);border-radius:3px;padding:1px 4px}
 :is(.dz,.dz-float) .dz-code{padding:8px;white-space:pre-wrap;margin:5px 0}
-.dz-mdview ul{margin:3px 0;padding-inline-start:20px}
+.dz-mdview :is(ul,ol){margin:3px 0;padding-inline-start:20px}
 .dz .dz-mdview .dz-cite{padding:0;text-align:start;color:var(--blue);max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .dz-mdview .dz-md{width:100%;margin-block:5px}
 .dz-md th{background:var(--material-toolbar);font-weight:500}
 .dz-md tr:nth-child(odd):not(:first-child){background:var(--material-stripe)}
 .dz .dz-selection{position:absolute;max-width:calc(100% - 4px);background:var(--material-background);border:var(--material-border);border-radius:6px;box-shadow:0 2px 7px #0002;z-index:4;padding:2px}
-.dz .dz-selection button{padding:2px 5px}
+.dz .dz-selection button{padding:2px 5px;min-width:24px}
+.dz .dz-selection [aria-label="粗体"]{font-weight:bold}
+.dz .dz-selection [aria-label="斜体"]{font-style:italic}
+.dz .dz-selection [aria-label="删除线"]{text-decoration:line-through}
 
 .dz-stage.dots{background-image:radial-gradient(circle at 1px 1px,var(--fill-quarternary) 1px,transparent 1.15px)}
 .dz-world path.near{stroke:var(--blue);stroke-width:2.25}

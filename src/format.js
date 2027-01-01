@@ -1,60 +1,69 @@
 // No content from notes is parsed as HTML in the privileged window.
 function formatted(target,text,refs){
  target.replaceChildren();
- const lines=String(text||'').split('\n');
- for(let i=0;i<lines.length;){
-  const isRow=s=>/^\s*\|.*\|\s*$/.test(s||'');
-  const raw=lines[i],cite=raw.match(/^\[(\d+)\]\s+(.+)$/);
-  if(/^\x60{3}/.test(raw)){
-   const code=[];i++;
-   while(i<lines.length&&!/^\x60{3}/.test(lines[i]))code.push(lines[i++]);
-   el('pre',target,'dz-code',code.join('\n'));i++;
-  }else if(cite&&refs?.[Number(cite[1])-1]){
-   const src=refs[Number(cite[1])-1];
-   button(target,raw,()=>jump(src),citation(src),'dz-cite');i++;
-  }else if(/^>\s?/.test(raw)){
-   const q=el('blockquote',target);
-   while(i<lines.length&&/^>/.test(lines[i]))inlineText(el('div',q),lines[i++].replace(/^>\s?/,''));
-  }else if(/^\s*[-*+]\s+/.test(raw)){
-   const ul=el('ul',target);
-   while(i<lines.length&&/^\s*[-*+]\s+/.test(lines[i]))inlineText(el('li',ul),lines[i++].replace(/^\s*[-*+]\s+/,''));
-  }else if(isRow(lines[i])&&/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(lines[i+1]||'')){
-   const table=el('table',target,'dz-md'),start=i;
-   while(i<lines.length&&isRow(lines[i])){
-    if(i!==start+1){
-     const tr=el('tr',table);
-     for(const cell of lines[i].trim().slice(1,-1).split('|'))inlineText(el(i===start?'th':'td',tr),cell.trim());
-    }
-    i++;
-   }
-  }else{
-   const title=lines[i].match(/^(#{1,4}) (.*)/);
-   inlineText(el(title?'h'+title[1].length:'div',target),title?title[2]:lines[i]||'\u00a0');i++;
-  }
+ let group,previous;
+ for(const {kind,body,prefix} of mdLines(String(text||''),true)){
+  const value=body.slice(prefix.length);
+  const src=kind==='cite'&&refs?.[Number(body.slice(1,body.indexOf(']')))-1];
+  if(kind==='code'){
+   const code=body.split('\n').slice(1);
+   if(/^\x60{3}/.test(code.at(-1)))code.pop();
+   el('pre',target,'dz-code',code.join('\n'));
+  }else if(kind==='equation'){
+   renderMath(el('div',target,'dz-equation'),body,true);
+  }else if(kind==='rule')el('hr',target,'dz-rule');
+  else if(src)button(target,body,()=>jump(src),citation(src),'dz-cite');
+  else if(kind==='quote'){
+   if(previous!==kind)group=el('blockquote',target);
+   inlineText(el('div',group),value);
+  }else if(kind==='list'||kind==='ordered'){
+   if(previous!==kind)group=el(kind==='list'?'ul':'ol',target);
+   const item=el('li',group);
+   if(kind==='ordered')item.value=parseInt(prefix,10);
+   inlineText(item,value);
+  }else if(kind==='task'){
+   const task=el('div',target,'dz-task'),checked=/\[x\]/i.test(prefix);
+   const input=el('input',task);input.type='checkbox';input.disabled=true;input.checked=checked;
+   inlineText(el('span',task,checked?'dz-token-done':''),value);
+  }else if(kind==='table'){
+   const table=el('table',target,'dz-md');
+   body.split('\n').forEach((row,i)=>{
+    if(i===1)return;
+    const tr=el('tr',table);
+    for(const cell of row.trim().slice(1,-1).split('|'))inlineText(el(i?'td':'th',tr),cell.trim());
+   });
+  }else inlineText(el(kind.startsWith('h')?kind:'div',target),value||'\u00a0');
+  previous=kind;
  }
 }
-function inlineText(target,text){
- target.replaceChildren();
- const parts=String(text||'').split(/(\*\*[^*\n]+\*\*|_[^_\n]+_|\x60[^\x60\n]+\x60|\$[^$\n]+\$)/g);
- for(const p of parts){
-  if(!p)continue;
-  if(p.length>2&&p.startsWith('$')&&p.endsWith('$')&&p.length<2048){
-   try{
-    const raw=mathEngine.renderToString(p.slice(1,-1),{output:'mathml',trust:false,maxExpand:250,maxSize:10,strict:'error'});
+function renderMath(target,token,displayMode=false){
+ const source=displayMode?token.trim().slice(2,-2).trim():token.slice(1,-1);
+ if(source&&source.length<2048){
+  try{
+    const raw=mathEngine.renderToString(source,{displayMode,output:'mathml',trust:false,maxExpand:250,maxSize:10,strict:'error'});
     const xml=new DOMParser().parseFromString(raw,'application/xml');
     const math=xml.getElementsByTagName('math')[0];
     if(math&&!math.querySelector('annotation-xml,mglyph,maction')&&
        Array.from(math.querySelectorAll('*')).every(x=>x.namespaceURI==='http://www.w3.org/1998/Math/MathML'&&
         Array.from(x.attributes).every(a=>!/^on|href|style|src/i.test(a.name)))){
-     target.append(document.importNode(math,true));continue;
+     target.append(document.importNode(math,true));return;
     }
    }catch{}
-  }
-  if(p.length>4&&p.startsWith('**')&&p.endsWith('**'))el('strong',target,'',p.slice(2,-2));
-  else if(p.length>2&&p.startsWith('_')&&p.endsWith('_'))el('em',target,'',p.slice(1,-1));
-  else if(p.length>2&&p.charCodeAt(0)===96&&p.at(-1)===p[0])el('code',target,'',p.slice(1,-1));
-  else target.append(document.createTextNode(p));
  }
+ target.append(document.createTextNode(token));
+}
+function inlineText(target,text){
+ target.replaceChildren();
+ text=String(text||'');
+ let pos=0;
+ const tags={bold:'strong',italic:'em',code:'code',strike:'del',highlight:'mark'};
+ for(const {index,token,len,style} of mdTokens(text)){
+  if(index>pos)target.append(document.createTextNode(text.slice(pos,index)));
+  if(style==='math')renderMath(target,token);
+  else el(tags[style],target,style==='highlight'?'dz-token-highlight':'',token.slice(len,-len));
+  pos=index+token.length;
+ }
+ if(pos<text.length)target.append(document.createTextNode(text.slice(pos)));
 }
 function formatTools(m,t){
  m.add('插入表格',()=>{

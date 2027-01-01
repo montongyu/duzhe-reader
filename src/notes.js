@@ -28,16 +28,17 @@ function hookSelection(){
   const a=JSON.parse(JSON.stringify(params.annotation));
   const data={text:a.text,src:{key:r._item.key,page:a.position.pageIndex,rect:a.position.rects?.[0]}};
   const line=doc.createElement('div');
-  line.style.cssText='display:flex;gap:2px;justify-content:center;padding:2px 4px';
-  const actions=[['页边笔记','margin'],['便利贴','sticky'],['放入画布','board']];
+  line.style.cssText='display:flex;gap:2px';
+  const actions=[['笔记','margin','添加页边笔记'],['便利贴','sticky','添加便利贴'],['画布','board','放入画布']];
   const grid=box?.firstChild?.dataset.grid&&gridCitation(data);
-  if(grid)actions.push(['加入表格','grid']);
+  if(grid)actions.push(['表格','grid','加入表格']);
   const markdown=box?.querySelector('.dz-markdown');
-  if(markdown)actions.push(['插入笔记','markdown']);
-  if(editor?.getCurrentInstance())actions.push(['插入笔记','editor']);
-  for(const [name,id] of actions){
+  if(markdown)actions.push(['引用','markdown','插入笔记']);
+  else if(editor?.getCurrentInstance())actions.push(['引用','editor','插入笔记']);
+  for(const [name,id,hint] of actions){
    const btn=doc.createElement('button');btn.textContent=name;
-   btn.style.cssText='background:transparent;border:0;color:inherit;font:inherit;padding:4px 6px;border-radius:4px';
+   btn.title=hint;
+   btn.style.cssText='flex:1 0 0;min-width:max-content;height:24px;text-align:center;white-space:nowrap;border-radius:5px';
    btn.onmouseenter=()=>btn.style.background='var(--fill-quinary,rgba(128,128,128,.14))';
    btn.onmouseleave=()=>btn.style.background='transparent';
    btn.addEventListener('click',guard(async()=>{

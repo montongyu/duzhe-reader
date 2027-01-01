@@ -190,6 +190,8 @@ window.addEventListener('load',async()=>{
  let popup;
  Zotero.Reader._dispatchEvent({type:'renderTextSelectionPopup',reader:r,doc:r._iframeWindow.wrappedJSObject.document,params:{annotation:{text:'Boundary detail',position:{pageIndex:0,rects:[[48,649,131,665]]}}},append:n=>popup=n});
  res.popup=popup?.children.length;
+ const actions=Array.from(popup.children).slice(0,3);
+ if(actions.map(b=>b.textContent).join()!=='笔记,便利贴,画布'||actions.some(b=>b.style.whiteSpace!=='nowrap'))throw Error('Selection popup labels or wrapping changed');
  let cv;
  for(let attempt=0;attempt<100;attempt++){
   const view=viewer.getPageView(0);

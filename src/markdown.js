@@ -13,6 +13,18 @@ function markdownEditor(list,n){
  const mdText=()=>view.state.doc.toString();
  const selectionRange=()=>view.state.selection.main;
  const live=()=>style==='split';
+ const toggle=button(null,'',()=>switchStyle(t.hidden||style==='inline'?'source':'inline'));
+ toggle.id='dz-md-toggle';
+ toggle.onmousedown=e=>e.preventDefault();
+ $('dz-layout-menu').before(toggle);
+ function reflectMode(){
+  const source=t.hidden||style==='inline';
+  toggle.textContent=source?'源码':'实时';
+  toggle.title=source?'切换到 Markdown 源码':'切换到原位实时预览';
+  toggle.setAttribute('aria-label',toggle.title);
+  t.dataset.style=style;
+ }
+ reflectMode();
  function paint(){
   if(!out.isConnected||out.hidden||disposed)return;
   const prev=out.scrollTop;
@@ -20,6 +32,7 @@ function markdownEditor(list,n){
  }
  function preview(on,focus=true){
   palette.hidden=true;out.hidden=!on&&!live();t.hidden=on;
+  reflectMode();
   out.classList.toggle('live',!on&&live());
   if(!out.hidden)paint();
   if(!on)view.requestMeasure();
@@ -27,6 +40,13 @@ function markdownEditor(list,n){
  }
  function switchStyle(value){
   const selection=view.state.selection;
+  // When reading away from the caret, keep the visible passage in view.
+  let passage;
+  if(!t.hidden&&view.scrollDOM.clientHeight){
+   const top=view.scrollDOM.scrollTop-view.documentPadding.top,height=view.scrollDOM.clientHeight;
+   const caret=view.lineBlockAt(selection.main.head);
+   if(caret.bottom<top||caret.top>top+height)passage=view.lineBlockAtHeight(top+height/2).from;
+  }
   view.contentDOM.blur();
   style=state.markdownStyle=value;state.liveMarkdown=live();
   view.dispatch({effects:styles.reconfigure(style==='inline'?inline:[])});
@@ -36,7 +56,8 @@ function markdownEditor(list,n){
   const restore=()=>{
    if(disposed||style!==value||at!==interaction||t.hidden||!t.isConnected)return;
    view.focus();
-   view.dispatch({selection,scrollIntoView:true});
+   view.dispatch(passage===undefined?{selection,scrollIntoView:true}:
+    {selection,effects:EditorView.scrollIntoView(passage,{y:'center'})});
   };
   requestAnimationFrame(()=>requestAnimationFrame(restore));save();
  }
@@ -56,7 +77,22 @@ function markdownEditor(list,n){
   view.dispatch({changes:{from,to,insert},selection:{anchor:anchor??from+insert.length,head},
    annotations:isolateHistory.of('full'),scrollIntoView:true,userEvent:'input'});
  }
- const marks=new Map([['粗体','**'],['斜体','_'],['行内代码',String.fromCharCode(96)],['数学公式','$']]);
+ function continueList(){
+  const {head,empty}=selectionRange();
+  if(view.composing||!empty||style!=='inline')return false;
+  const line=view.state.doc.lineAt(head);
+  const match=line.text.match(/^(\s*)([-*+]|\d{1,9}\.|>)\s+(\[[ xX]\]\s+)?/);
+  if(!match||head<line.from+match[0].length)return false;
+  const block=mdLines(mdText()).find(b=>b.from===line.from);
+  if(!['list','task','quote','ordered'].includes(block?.kind))return false;
+  if(line.text===match[0])replace(line.from,line.to,'');
+  else{
+   const marker=block.kind==='ordered'?(parseInt(match[2],10)+1)+'.':match[2];
+   replace(head,head,'\n'+match[1]+marker+' '+(block.kind==='task'?'[ ] ':''));
+  }
+  return true;
+ }
+ const marks=new Map([['粗体','**'],['斜体','_'],['高亮','=='],['删除线','~~'],['行内代码',String.fromCharCode(96)],['数学公式','$']]);
  const labels=[...marks.keys(),'插入表格'];
  const view=new EditorView({
   parent:t,doc:n.text,
@@ -66,6 +102,7 @@ function markdownEditor(list,n){
    EditorView.exceptionSink.of(report),
    styles.of(style==='inline'?inline:[]),
    keymap.of([
+    {key:'Enter',run:continueList},
     {key:'Mod-e',run:()=>{preview(true);return true}},
     {key:'Mod-b',run:()=>{cmd('粗体');return true}},
     {key:'Mod-i',run:()=>{cmd('斜体');return true}},
@@ -83,7 +120,7 @@ function markdownEditor(list,n){
  t.mdView=view;
  t.dispose=()=>{
   if(disposed)return;
-  disposed=true;clearTimeout(timer);view.destroy();
+  disposed=true;clearTimeout(timer);toggle.remove();view.destroy();
  };
  cleanup.push(t.dispose);
  if(live())preview(false,false);
@@ -92,8 +129,10 @@ function markdownEditor(list,n){
   const sc=view.scrollDOM;
   if(live()&&!t.hidden)out.scrollTop=sc.scrollTop/Math.max(1,sc.scrollHeight-sc.clientHeight)*(out.scrollHeight-out.clientHeight);
  });
+ const shortLabels={'粗体':'B','斜体':'I','删除线':'S','行内代码':'</>','数学公式':'公式','插入表格':'表格'};
  for(const label of labels){
-  const b=button(palette,label,()=>{palette.hidden=true;cmd(label)});
+  const b=button(palette,shortLabels[label]||label,()=>{palette.hidden=true;cmd(label)},label);
+  b.setAttribute('aria-label',label);
   b.onmousedown=e=>e.preventDefault();
  }
  t.onpointerup=e=>{

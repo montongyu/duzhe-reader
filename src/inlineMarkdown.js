@@ -1,8 +1,11 @@
 // Source offsets always refer to CodeMirror's LF-normalized document.
 // Decorations only change presentation. Markdown never becomes editable HTML.
-function mdLines(text){
+function mdLines(text,all=false){
  const lines=text.split('\n'),blocks=[];
  let pos=0;
+ const ends=[];
+ for(let j=0;j<lines.length;j++)if(/^\s*\$\$\s*$/.test(lines[j]))ends.push(j);
+ let end=0;
  for(let i=0;i<lines.length;){
   const first=i,raw=lines[i++],from=pos;
   let kind='',prefix='',heading;
@@ -13,16 +16,33 @@ function mdLines(text){
   }else if(/^\s*\|.*\|\s*$/.test(raw)&&/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(lines[i]||'')){
    kind='table';
    while(i<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i]))i++;
-  }else if((heading=raw.match(/^(#{1,4}) (.*)/))){
+  }else if(/^\s*\$\$\s*$/.test(raw)){
+   while(end<ends.length&&ends[end]<=first)end++;
+   if(end<ends.length){kind='equation';i=ends[end++]+1}
+  }else if(/^\s*\$\$.+\$\$\s*$/.test(raw))kind='equation';
+  else if(/^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/.test(raw))kind='rule';
+  else if((heading=raw.match(/^(#{1,6}) (.*)/))){
    kind='h'+heading[1].length;prefix=heading[1]+' ';
   }else if(/^>/.test(raw)){kind='quote';prefix=raw.match(/^>\s?/)[0]}
-  else if(/^\s*[-*+]\s+/.test(raw)){kind='list';prefix=raw.match(/^\s*[-*+]\s+/)[0]}
+  else if(/^\s*[-*+]\s+/.test(raw)){
+   prefix=raw.match(/^\s*[-*+]\s+(?:\[[ xX]\]\s+)?/)[0];
+   kind=prefix.includes('[')?'task':'list';
+  }else if(/^\s*\d{1,9}\.\s+/.test(raw)){kind='ordered';prefix=raw.match(/^\s*\d{1,9}\.\s+/)[0]}
   else if(/^\[\d+\]\s+.+/.test(raw))kind='cite';
   const body=i-first===1?raw:lines.slice(first,i).join('\n');
   pos+=body.length+1;
-  if(body&&(kind||/[*_$\x60]/.test(body)))blocks.push({from,to:pos-1,kind,prefix,body});
+  if(all||body&&(kind||/[*_$\x60~=]/.test(body)))blocks.push({from,to:pos-1,kind,prefix,body});
  }
  return blocks;
+}
+function* mdTokens(text){
+ for(const m of text.matchAll(/\x60[^\x60\n]+\x60|\$[^$\n]+\$|\*\*[^*\n]+\*\*|__[^_\n]+__|(?<!\*)\*(?!\s)[^*\n]+(?<!\s)\*(?!\*)|(?<!\w)_(?!\s)[^_\n]+(?<!\s)_(?!\w)|~~[^~\n]+~~|==[^=\n]+==/g)){
+  const token=m[0],pair=token.slice(0,2);
+  const style=pair==='**'||pair==='__'?'bold':pair==='~~'?'strike':pair==='=='?'highlight':
+   token[0]==='$'?'math':token.charCodeAt(0)===96?'code':'italic';
+  const len=['bold','strike','highlight'].includes(style)?2:1;
+  yield {token,index:m.index,style,len};
+ }
 }
 function mdStyle(n){
  const {EditorView,StateField,StateEffect,Decoration,WidgetType}=dzCM;
@@ -34,7 +54,16 @@ function mdStyle(n){
   constructor(kind,text,from){super();Object.assign(this,{kind,text,from})}
   eq(other){return this.kind===other.kind&&this.text===other.text&&this.from===other.from}
   toDOM(view){
-   const math=this.kind==='math',container=el(math?'span':'div',null,'dz-rendered dz-'+this.kind+'-render');
+   const math=this.kind==='math',container=el(math||this.kind==='task'?'span':'div',null,'dz-rendered dz-'+this.kind+'-render');
+   if(this.kind==='task'){
+    const input=el('input',container);input.type='checkbox';input.checked=/\[x\]/i.test(this.text);
+    input.setAttribute('aria-label','完成任务');
+    input.onchange=()=>{
+     const at=this.from+this.text.indexOf('[')+1;
+     view.dispatch({changes:{from:at,to:at+1,insert:input.checked?'x':' '},userEvent:'input',annotations:dzCM.isolateHistory.of('full')});
+    };
+    return container;
+   }
    if(math)inlineText(container,this.text);
    else formatted(container,this.text);
    container.onmousedown=e=>{
@@ -48,7 +77,8 @@ function mdStyle(n){
      offset=lines.slice(0,index).reduce((len,s)=>len+s.length+1,0);
      const col=e.target.closest('td,th')?.cellIndex||0;
      for(let i=0;i<=col;i++)offset=this.text.indexOf('|',offset)+1;
-    }else if(this.kind==='code')offset=Math.max(0,this.text.indexOf('\n')+1);
+    }else if(this.kind==='equation')offset=this.text.indexOf('$$')+2;
+    else if(this.kind==='code')offset=Math.max(0,this.text.indexOf('\n')+1);
     view.focus();
     view.dispatch({selection:{anchor:this.from+offset},scrollIntoView:true});
    };
@@ -63,7 +93,7 @@ function mdStyle(n){
   const spans=[];
   for(const {from,to,kind,prefix,body} of blocks){
    const active=inside(from,to);
-   if(kind==='table'||kind==='code'){
+   if(['table','code','equation','rule'].includes(kind)){
     if(!active){
      spans.push(Decoration.replace({widget:new Rendered(kind,body,from),block:true,inclusive:false}).range(from,to));
     }else{
@@ -77,21 +107,24 @@ function mdStyle(n){
    }
    if(prefix){
     spans.push(line(kind).range(from));
-    if(active)spans.push(mark('syntax').range(from,from+prefix.length));
+    if(inside(from,from+prefix.length-1))spans.push(mark('syntax').range(from,from+prefix.length));
+    else if(kind==='task'){
+     spans.push(Decoration.replace({widget:new Rendered('task',prefix,from)}).range(from,from+prefix.length));
+     if(/\[x\]/i.test(prefix)&&to>from+prefix.length)spans.push(mark('done').range(from+prefix.length,to));
+    }
+    else if(kind==='ordered')spans.push(mark('number').range(from,from+prefix.length));
     else{
      spans.push(hide.range(from,from+prefix.length));
      if(kind==='list')spans.push(line('bullet').range(from));
     }
    }
-   for(const m of body.matchAll(/\*\*[^*\n]+\*\*|_[^_\n]+_|\x60[^\x60\n]+\x60|\$[^$\n]+\$/g)){
-    const token=m[0],x=from+m.index,y=x+token.length;
-    if(x<from+prefix.length)continue;
-    const style=token[0]==='*'?'bold':token[0]==='_'?'italic':token[0]==='$'?'math':'code';
-    const len=style==='bold'?2:1;
-    if(!inside(x,y)&&style==='math'){
+   for(const {token,index,style,len} of mdTokens(body.slice(prefix.length))){
+    const x=from+prefix.length+index,y=x+token.length;
+    const editing=inside(x+1,y-1);
+    if(!editing&&style==='math'){
      spans.push(Decoration.replace({widget:new Rendered('math',token,x)}).range(x,y));continue;
     }
-    const edge=inside(x,y)?mark('syntax'):hide;
+    const edge=editing?mark('syntax'):hide;
     spans.push(edge.range(x,x+len),mark(style).range(x+len,y-len),edge.range(y-len,y));
    }
   }
