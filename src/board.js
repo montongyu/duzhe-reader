@@ -155,7 +155,43 @@ function canvas(p){
    g.add('导出大纲…',async()=>{const path=await pick('导出大纲','md',b.name+'.md');if(path)await IOUtils.writeUTF8(path,outline(b))});
   });
  }
+ function batch(op,point,target,destination){
+  finishCard();const ids=target&&!selected.has(target.id)?new Set([target.id]):selected;
+  const nodes=b.nodes.filter(n=>ids.has(n.id)&&!hidden.has(n.id));
+  const chosen=new Set(nodes.map(n=>n.id));
+  if(op==='paste'){
+   const fresh=pasteCards(b,boardClipboard,point);
+   if(!fresh.length)return;selected=new Set(fresh.map(n=>n.id));draw();if(!point)center(fresh[0]);return;
+  }
+  if(!nodes.length)return;
+  if(op==='copy'){boardClipboard=collectCards(b,chosen);toast('已复制 '+nodes.length+' 张卡片');return}
+  if(op==='move'){
+   const fresh=pasteCards(destination,collectCards(b,chosen),{x:20,y:Math.max(0,...destination.nodes.map(n=>n.y+(n.h||120)+40))});
+   if(!fresh.length)return;
+   for(let i=0;i<nodes.length;i++)linkPair('c'+nodes[i].id,'c'+fresh[i].id);
+   toast('已在目标画布创建关联副本');return;
+  }
+  checkpoint(b);
+  if(op==='remove'){
+   b.nodes=b.nodes.filter(n=>!chosen.has(n.id));b.edges=b.edges.filter(e=>!chosen.has(e.from)&&!chosen.has(e.to));selected.clear();
+  }else alignCards(nodes,op[0],op.length>1,n=>node(n)?.offsetHeight||120);
+  draw();save();
+ }
+ function batchChoices(m,point,target){
+  m.group('卡片与绘图',g=>{
+   for(const [key,name] of [['copy','复制所选'],['paste','粘贴卡片'],['remove','移除所选'],['x','左对齐'],['y','顶对齐'],['xe','水平等距'],['ye','垂直等距']])g.add(name,()=>batch(key,point,target));
+   if(state.boards.length>1)g.group('关联复制到',sub=>{for(const v of state.boards)if(v!==b)sub.add(v.name,()=>batch('move',point,target,v))});
+   g.line();
+   g.add('手绘一笔',()=>sketch(stage,point));
+   for(const [shape,label] of [['round','圆角主题'],['section','虚线分区'],['arrow','箭头']])g.add(label,()=>{
+    const n=insert({text:shape==='arrow'?'➜':label},point);
+    n.shape=shape;if(shape==='section'){n.w=480;n.h=320;b.nodes.unshift(b.nodes.pop())}draw();
+   });
+   g.add('对齐辅助线',()=>{b.guides=!b.guides;save()},!!b.guides);
+  });
+ }
  function choices({add,line,group},point,target){
+  batchChoices({group},point,target);
   add('新建卡片…',()=>{const text=prompt('卡片内容');if(text){const n=insert({text},point);if(!point)center(n)}});
   if(current()&&!(mode==='board'&&state.full)){
    add('摘录选中文字',()=>{const s=selection();if(s)center(insert(s));else toast('未选择文字')});
@@ -210,6 +246,8 @@ function canvas(p){
  stage.tabIndex=0;stage.setAttribute('aria-label',b.name);
  stage.onkeydown=e=>{
   if(e.target!==stage)return;
+  const op=e.key==='Delete'?'remove':e.ctrlKey?({c:'copy',v:'paste'})[e.key.toLowerCase()]:null;
+  if(op){e.preventDefault();e.stopPropagation();batch(op);return}
   const sel=selected.size===1&&b.nodes.find(n=>selected.has(n.id));
   if(sel&&['Tab','Enter'].includes(e.key)&&!e.shiftKey){
    e.preventDefault();e.stopPropagation();branch(sel,e.key==='Enter');return;
@@ -272,7 +310,11 @@ function canvas(p){
    const a=lookup.get(edge.from),d=lookup.get(edge.to);if(!a||!d)continue;
    const x=a.x+(a.w||220)/2,y=a.y+heights.get(a.id)/2,u=d.x+(d.w||220)/2,v=d.y+heights.get(d.id)/2,m=(x+u)/2;
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-   path.setAttribute('d','M'+x+','+y+' C'+m+','+y+' '+m+','+v+' '+u+','+v);svg.append(path);
+   path.setAttribute('d',edge.style==='line'?'M'+x+','+y+' L'+u+','+v:'M'+x+','+y+' C'+m+','+y+' '+m+','+v+' '+u+','+v);svg.append(path);
+   if(edge.style==='dash')path.style.strokeDasharray='6 5';
+   path.oncontextmenu=e=>{e.stopPropagation();popupMenu(stage,pop=>{
+    for(const [v,label] of [['curve','曲线'],['line','直线'],['dash','虚线']])menuBuilder(pop).add(label,()=>{checkpoint(b);edge.style=v;wires();save()},(edge.style||'curve')===v);
+   },e)};
    const txt=document.createElementNS(path.namespaceURI,'text');txt.setAttribute('x',m);txt.setAttribute('y',(y+v)/2-4);txt.setAttribute('fill','var(--fill-secondary)');txt.setAttribute('text-anchor','middle');txt.textContent=(u<x?'◀ ':'')+(edge.text||'')+(u>=x?' ▶':'');svg.append(txt);
    path.onclick=txt.onclick=()=>{let l=prompt('连线说明，输入 - 删除连线',edge.text||'');if(l!==null){checkpoint(b);if(l==='-')b.edges=b.edges.filter(t=>t!==edge);else edge.text=l;wires();save()}};
   }
@@ -296,6 +338,7 @@ function canvas(p){
    if(hidden.has(n.id))continue;
    const card=el('div',world,'dz-card dz-node'),head=row(card);
    const size=()=>{card.style.width=(n.w||220)+'px';card.style.height=n.h?n.h+'px':'auto';card.classList.toggle('fixed',!!n.h)};size();
+   if(n.shape)card.dataset.shape=n.shape;
    if(n.color)card.style.borderTop='3px solid '+n.color;
    const handle=el('div',card,'dz-resizer');let w,h;
    drag(handle,(x,y)=>{n.w=clamp(w+x/b.zoom,200,1200);n.h=clamp(h+y/b.zoom,94,1400);size();redrawLines()},update,()=>{checkpoint(b);w=card.offsetWidth;h=card.offsetHeight});
@@ -323,13 +366,15 @@ function canvas(p){
     const a=row(card);button(a,'保存',draw,'保存','line');button(a,'取消',()=>{delete n.draft;draft=null;draw()})
    });
    icon(head,'cross','移除',()=>{checkpoint(b);b.nodes=b.nodes.filter(t=>t!==n);b.edges=b.edges.filter(t=>t.from!==n.id&&t.to!==n.id);first=null;draw()});
-   if(n.image){const im=el('img',card);im.onload=redrawLines;im.src=n.image}
+   if(n.image){const im=el('img',card);im.loading='lazy';im.decoding='async';im.onload=redrawLines;im.src=n.image}
    if(cardBody(n))formatted(el('div',card,'body'),cardBody(n));
    if(n.src?.key){
     card.ondblclick=guard(e=>{if(!e.target.closest('button,textarea'))card.querySelector('.dz-source').click()});
    }
    let target,reparent,group;
+   let guide;
    function finishMove(){
+    guide?.remove();guide=null;
     if(target&&changeParent(b,n,target))treeAfterMove();
     else if(reparent){if(target)toast('不能连接到自己的子主题');draw()}
     else update();
@@ -343,6 +388,14 @@ function canvas(p){
      if(target)node(target).classList.add('focused');return;
     }
     if(dx||dy){if(!group.started)checkpoint(b);group.started=true}
+    if(b.guides&&group.length===1){
+     const left=group[0][1]+dx/b.zoom;
+     const near=b.nodes.find(a=>a!==n&&node(a)&&Math.abs(a.x-left)<6/b.zoom);
+     if(near){
+      guide??=el('div',stage,'dz-guide');guide.style.left=(b.x+near.x*b.zoom)+'px';
+      dx=(near.x-group[0][1])*b.zoom;
+     }else{guide?.remove();guide=null}
+    }
     for(const [t,px,py] of group){const round=v=>b.snap?Math.round(v/12)*12:v;t.x=round(px+dx/b.zoom);t.y=round(py+dy/b.zoom);node(t).style.left=t.x+'px';node(t).style.top=t.y+'px'}redrawLines()},finishMove,e=>{
     if(e.target.closest('button'))return false;
     if(e.ctrlKey){if(selected.has(n.id))selected.delete(n.id);else selected.add(n.id);card.classList.toggle('focused',selected.has(n.id));return false}

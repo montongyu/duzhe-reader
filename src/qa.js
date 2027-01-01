@@ -88,6 +88,10 @@ window.runDuzheChecks=async()=>{
   check(mode==='study'&&isLeft(),'dropLayout');
   const cfg=paperLayout();render('');applyPaperLayout(cfg);check(mode==='study'&&isLeft(),'paperMemory');
   state.docks=previous.docks;state.across=previous.across;state.flip=previous.flip;render('');
+  const clip=collectCards(temp,new Set(temp.nodes.map(n=>n.id)));
+  const copies=pasteCards(temp,clip,{x:580,y:100});
+  check(copies.length===2&&temp.edges.some(e=>e.from===copies[0].id&&e.to===copies[1].id),'pasteGraph');
+  alignCards(copies,'x');check(copies[0].x===copies[1].x,'batchAlign');
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);

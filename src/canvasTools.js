@@ -62,3 +62,43 @@ function cardStyle(m,b,n,draw){
  m.add('复制卡片',()=>change(()=>b.nodes.push({...n,x:n.x+28,y:n.y+36,id:uid()})));
  m.line();
 }
+
+let boardClipboard;
+function collectCards(b,ids){
+ return structuredClone({nodes:b.nodes.filter(n=>ids.has(n.id)),edges:b.edges.filter(e=>ids.has(e.from)&&ids.has(e.to))});
+}
+function pasteCards(b,clip,point){
+ if(!clip?.nodes?.length)return [];
+ const data=structuredClone(clip),ids=new Map();
+ const dx=point?point.x-Math.min(...data.nodes.map(n=>n.x)):24;
+ const dy=point?point.y-Math.min(...data.nodes.map(n=>n.y)):24;
+ checkpoint(b);
+ for(const n of data.nodes){ids.set(n.id,uid());n.id=ids.get(n.id);n.x+=dx;n.y+=dy;delete n.draft;b.nodes.push(n)}
+ for(const e of data.edges)b.edges.push({...e,id:uid(),from:ids.get(e.from),to:ids.get(e.to)});
+ save();return data.nodes;
+}
+function alignCards(nodes,axis,even=false,height=n=>n.h||120){
+ if(nodes.length<2)return;
+ const dim=n=>axis==='x'?n.w||220:height(n);
+ const order=[...nodes].sort((a,b)=>a[axis]-b[axis]);
+ let pos=order[0][axis];
+ const end=order.at(-1),gap=(end[axis]+dim(end)-pos-order.reduce((s,n)=>s+dim(n),0))/(order.length-1);
+ for(const n of order){n[axis]=pos;if(even)pos+=dim(n)+Math.max(6,gap)}
+}
+function sketch(stage,point){
+ const c=el('canvas',stage);c.className='dz-sketch';
+ c.width=stage.clientWidth;c.height=stage.clientHeight;
+ const g=c.getContext('2d');g.strokeStyle='#356ac1';g.lineWidth=2.5;g.lineCap='round';
+ let x,y,l=c.width,r=0,t=c.height,d=0;
+ c.tabIndex=0;c.focus();
+ c.onkeydown=e=>{if(e.key==='Escape')c.remove()};
+ drag(c,(dx,dy)=>{
+  g.lineTo(x+dx,y+dy);g.stroke();g.beginPath();g.moveTo(x+dx,y+dy);
+  l=Math.min(l,x+dx);r=Math.max(r,x+dx);t=Math.min(t,y+dy);d=Math.max(d,y+dy);
+ },()=>{
+  if(!c.isConnected)return;c.remove();if(r-l+d-t<3)return;
+  const out=el('canvas');out.width=r-l+12;out.height=d-t+12;
+  out.getContext('2d').drawImage(c,6-l,6-t);
+  const a=insert({image:out.toDataURL('image/png')},point);a.w=clamp(out.width+18,220,760);activeBoard.draw();
+ },e=>{x=l=r=e.offsetX;y=t=d=e.offsetY;g.beginPath();g.moveTo(x,y)});
+}
