@@ -119,7 +119,7 @@ function card(n,p,sticky=false){
   let t=input(x,'写下想法…',n.text,true);
   const preview=el('div',x,'dz-preview');
   function previewText(){
-   const show=!!n.text&&/[*_$]|\x60/.test(n.text);
+   const show=!!n.text&&/[*_$|]|\x60/.test(n.text);
    t.hidden=show;preview.hidden=!show;if(show)formatted(preview,n.text);
   }
   preview.onclick=()=>{t.hidden=false;t.focus()};
@@ -129,6 +129,7 @@ function card(n,p,sticky=false){
   t.onblur=()=>{stamp=0;previewText()};previewText();
   if(d.image)el('img',x).src=d.image;
   if(d.tags)el('small',x,'dz-tags',d.tags);
+  noteDisplay(null,n,t);
   const more=icon(h,'options','笔记选项',()=>popupMenu(more,pop=>noteTools(menuBuilder(pop),n,t)));
   if(sticky&&d.height)t.style.height=d.height+'px';
   if(sticky){
@@ -197,30 +198,35 @@ function stickies(){
  box.style.display='none';split.style.display='none';
  const layer=el('div',document.documentElement,'dz-layer');
  const notes=entries(),item=current();
- const cards=notes.map((n,i)=>{
+ const cards=notes.filter(n=>!(n.layout||n).hidden).sort((a,b)=>Number((b.layout||b).top!==undefined)-Number((a.layout||a).top!==undefined)).map((n,i)=>{
   let d=n.layout||n,x=card(n,layer,true);
   x.style.width=(d.width||246)+'px';
+  x.style.opacity=(d.opacity||100)/100;
   let gx,gy;
   x.firstChild.style.minHeight='28px';
   drag(x.firstChild,(dx,dy)=>{let g=geometry(n.src);if(!g)return;
    d.left=clamp(gx+dx/g.w,0,.96);d.top=clamp(gy+dy/g.h,0,.99);position()
-  },save,e=>{if(e.target.closest('button'))return false;let g=geometry(n.src);gx=d.left??.6;gy=d.top??(g?(g.anchor-g.top)/g.h:.15)});
+  },save,e=>{if(d.locked||e.target.closest('button'))return false;let g=geometry(n.src);if(!g)return false;gx=(x.offsetLeft-g.left)/g.w;gy=(x.offsetTop-g.top)/g.h});
   const observer=new ResizeObserver(()=>{if(x.isConnected&&x.offsetWidth&&d.width!==x.offsetWidth){d.width=x.offsetWidth;save()}});
   observer.observe(x);cleanup.push(()=>observer.disconnect());
-  function position(){
+  function position(used=[]){
    let g=geometry(n.src);if(!g){x.hidden=true;return}
    let y=d.top===undefined?g.anchor:g.top+g.h*d.top;
-   if(d.top===undefined&&n.it)y+=i%3*14;
+
    x.hidden=!x.contains(document.activeElement)&&(y<65||y>window.innerHeight-24);
-   x.style.left=clamp(g.left+g.w*(d.left??.6),0,window.innerWidth-x.offsetWidth-12)+'px';
-   x.style.top=Math.min(window.innerHeight-x.offsetHeight-6,y)+'px';
+   if(x.hidden)return;
+   let left=clamp(g.left+g.w*(d.left??.6),0,window.innerWidth-x.offsetWidth-12);
+   y=clamp(y,76,Math.max(76,window.innerHeight-x.offsetHeight-6));
+   if(d.top===undefined)[left,y]=avoidOverlap(left,y,x.offsetWidth,x.offsetHeight,used,window.innerWidth,window.innerHeight);
+   x.style.left=Math.round(left)+'px';x.style.top=Math.round(y)+'px';
+   used.push(x.getBoundingClientRect());
   }
   return position;
  });
  let rounds=0;
  let t=setInterval(guard(()=>{
   if(++rounds%12===0&&current()===item&&!layer.contains(document.activeElement)&&entries(item).map(n=>n.id).join()!==notes.map(n=>n.id).join()){render();return}
-  cards.forEach(f=>f());
+  const used=[];cards.forEach(f=>f(used));
  }),120);
  cleanup.push(()=>{clearInterval(t);layer.remove()});
 }
@@ -256,4 +262,50 @@ async function editNote(p){
   const add=button(list,'新建阅读笔记',create,'新建阅读笔记','item');add.id='dz-create-note';
   for(const [key,name] of opts.slice(1))button(list,name,()=>attachNote(byKey(key)),name,'item');
  }
+}
+
+function copyToPage(n,num){
+ if(!Number.isInteger(num)||num<1||num>pdf().pagesCount)return toast('请输入有效页码');
+ const d=n.layout||n;
+ const copy={id:uid(),src:{key:n.src.key,page:num-1,fy:.3},created:Date.now(),quote:n.quote,text:n.text,color:d.tint||n.color,tags:d.tags,image:d.image};
+ state.notes.push(copy);save();return copy;
+}
+function noteDisplay(m,n,t){
+ const d=n.layout||n;
+ if(m){
+ m.add('锁定贴纸位置',()=>{d.locked=!d.locked;render()},!!d.locked);
+ m.group('贴纸不透明度',sub=>{for(const p of [100,85,70,50])sub.add(p+'%',()=>{d.opacity=p;render()},(d.opacity||100)===p)});
+ m.add('隐藏这张贴纸',()=>{d.hidden=true;render()});
+ m.add('复制到其他页…',async()=>{
+  const v=prompt('复制到第几页？',page()+1);if(v===null)return;
+  const copy=copyToPage(n,Number(v));if(copy){await jump(copy.src);render()}
+ });
+ return;
+ }
+ if(!n.it?.annotationIsExternal)t.onpaste=guard(async e=>{
+  const f=Array.from(e.clipboardData.files).find(x=>/^image\/(png|jpeg|webp)$/.test(x.type));
+  if(!f)return;
+  e.preventDefault();
+  if(f.size>6000000)return toast('请选择小于 6 MB 的图片');
+  const img=new FileReader();
+  const data=await new Promise((ok,fail)=>{img.onload=()=>ok(img.result);img.onerror=()=>fail(img.error);img.readAsDataURL(f)});
+  if(!validImage(data))return;
+  rememberNote(n);d.image=data;save();if(t.isConnected)render();
+ });
+}
+function stickyChoices(m){
+ const all=entries();
+ m.add('显示全部贴纸',()=>{for(const n of all)delete (n.layout||n).hidden;render()});
+ m.add('自动整理位置',()=>{for(const n of all){const d=n.layout||n;if(!d.locked){delete d.top;delete d.left}}render()});
+}
+function avoidOverlap(x,y,w,h,used,W,H){
+ const limit=H-h-6,top=76;
+ for(const left of [x,x-w-8,x+w+8,6]){
+  if(left<0||left+w>W)continue;
+  for(const pos of [y,...used.map(r=>r.bottom+6),...used.map(r=>r.top-h-6)]){
+   if(pos<top||pos>limit)continue;
+   if(used.every(r=>left+w<=r.left||left>=r.right||pos+h<=r.top||pos>=r.bottom))return [left,pos];
+  }
+ }
+ return [x,clamp(y,top,Math.max(limit,top))];
 }

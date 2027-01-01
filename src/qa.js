@@ -73,6 +73,10 @@ window.runDuzheChecks=async()=>{
   immersive(true);check(focusMode&&$('titlebar').getBoundingClientRect().height===0,'focus');immersive(false);
   const c=document.createElementNS(H,'canvas');c.width=c.height=8;
   check(screenshotTransfer(c.toDataURL('image/png')),'nativeImage');
+  const occupied=[{top:80,bottom:160,left:200,right:400}];
+  check(avoidOverlap(200,80,200,80,occupied,660,600)[1]>=160,'avoid');
+  formatted(preview,'|a|b|\n|---|---|\n|1|2|');check(preview.querySelectorAll('td').length===2,'table');
+  const dup=copyToPage({src:source(),text:'copy'},2);check(dup.src.page===1,'pageCopy');state.notes.pop();
   // TESTS
  }finally{
   render('');state.board=orig;state.boards=state.boards.filter(b=>b!==temp);

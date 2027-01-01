@@ -1,6 +1,26 @@
 // No content from notes is parsed as HTML in the privileged window.
 function formatted(target,text){
  target.replaceChildren();
+ const lines=String(text||'').split('\n');
+ for(let i=0;i<lines.length;){
+  const isRow=s=>/^\s*\|.*\|\s*$/.test(s||'');
+  if(isRow(lines[i])&&/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(lines[i+1]||'')){
+   const table=el('table',target,'dz-md'),start=i;
+   while(i<lines.length&&isRow(lines[i])){
+    if(i!==start+1){
+     const tr=el('tr',table);
+     for(const cell of lines[i].trim().slice(1,-1).split('|'))inlineText(el(i===start?'th':'td',tr),cell.trim());
+    }
+    i++;
+   }
+  }else{
+   const title=lines[i].match(/^(#{1,4}) (.*)/);
+   inlineText(el(title?'h'+title[1].length:'div',target),title?title[2]:lines[i]||'\u00a0');i++;
+  }
+ }
+}
+function inlineText(target,text){
+ target.replaceChildren();
  const parts=String(text||'').split(/(\*\*[^*\n]+\*\*|_[^_\n]+_|\x60[^\x60\n]+\x60|\$[^$\n]+\$)/g);
  for(const p of parts){
   if(!p)continue;
@@ -23,6 +43,9 @@ function formatted(target,text){
  }
 }
 function formatTools(m,t){
+ m.add('插入表格',()=>{
+  t.hidden=false;t.focus();t.setRangeText('\n| 指标 | 结果 |\n| --- | --- |\n|   |   |\n',t.selectionStart,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));
+ });
  for(const [label,mark] of [['粗体','**'],['斜体','_'],['行内代码',String.fromCharCode(96)],['数学公式','$']]){
   m.add(label,()=>{
    const x=t.selectionStart,y=t.selectionEnd;t.hidden=false;t.focus();
@@ -59,6 +82,7 @@ function rememberNote(n){
 }
 function noteTools(m,n,t){
  const d=n.layout||n;
+ noteDisplay(m,n,t);
  m.add('关联与反向引用',()=>showGraph('n'+n.id));
  if(!t.readOnly)m.group('格式',sub=>formatTools(sub,t));
  m.add('标签…',()=>{const tags=prompt('笔记标签',d.tags||'');if(tags===null)return;rememberNote(n);d.tags=tags.trim();render()});

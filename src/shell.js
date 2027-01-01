@@ -115,6 +115,7 @@ function setupToolbar(){
     else if(id==='editor'&&editorMenu)editorMenu(menu);
     else if(['margin','sticky'].includes(id)&&current())menu.add(id==='sticky'?'新建便利贴':'新建页边笔记',()=>addNote()).setAttribute('acceltext',keys('note'));
     else {layoutChoices(pop);return}
+    if(id==='sticky'&&current())stickyChoices(menu);
     dockMenu(menu);
     if(id==='compare'&&activeBoard)menu.group('画布操作',activeBoard.choices);
     if(id==='compare'&&editorMenu)menu.group('阅读笔记',editorMenu);

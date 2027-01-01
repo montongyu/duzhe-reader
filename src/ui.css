@@ -134,3 +134,7 @@
 #dz-bar .has-icon:not(:empty)::before{margin-inline-end:4px}
 
 :root.dz-focus #titlebar{display:none!important}
+
+.dz-md{border-collapse:collapse;max-width:100%}
+.dz-md :is(td,th){border:1px solid var(--fill-quarternary);padding:3px 6px;overflow-wrap:anywhere}
+.dz-float:is(:hover,:focus-within){opacity:1!important}
