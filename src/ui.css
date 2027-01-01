@@ -219,7 +219,29 @@
 .dz-md :is(td,th){border:1px solid var(--fill-quarternary);padding:3px 6px;overflow-wrap:anywhere}
 .dz-float:is(:hover,:focus-within){opacity:1!important}
 
-#dz-box textarea.dz-markdown{flex:1;resize:none;border:none;border-radius:0;padding:14px;line-height:1.7;min-height:0;width:100%;box-sizing:border-box}
+.dz-markdown{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}
+.dz-markdown .cm-editor{flex:1;min-width:0;max-width:100%;outline:none!important;color:var(--ink)}
+.dz-markdown .cm-editor .cm-scroller{font:inherit;line-height:1.7;overflow:auto;scrollbar-width:thin}
+.dz-markdown .cm-editor .cm-content{padding:14px;caret-color:var(--ink);tab-size:4;user-select:text;min-width:0}
+.dz-markdown .cm-content .cm-line{padding:0;overflow-wrap:anywhere}
+.dz-markdown .cm-line:is(.dz-line-h1,.dz-line-h2,.dz-line-h3,.dz-line-h4){font-weight:600;line-height:1.5;padding-block:5px}
+.dz-line-h1{font-size:1.35em}
+.dz-line-h2{font-size:1.18em}
+.dz-line-h3{font-size:1.06em}
+.dz-token-bold{font-weight:700}
+.dz-token-italic{font-style:italic}
+.dz-token-syntax{color:var(--fill-tertiary);font-weight:normal}
+.dz-token-math,.dz-token-code,.dz-line-raw{font:.96em/1.7 Consolas,monospace;background:var(--fill-quinary);border-radius:3px}
+.dz-token-cite{color:var(--blue);cursor:pointer}
+.dz-token-cite:hover{text-decoration:underline}
+.dz-markdown .cm-content .dz-line-quote{border-left:2px solid var(--blue);padding-left:10px;color:var(--soft)}
+.dz-markdown .cm-content .dz-line-bullet{padding-left:17px;position:relative}
+.dz-line-bullet::before{content:'•';position:absolute;left:3px;color:var(--soft)}
+.dz-rendered{cursor:text;user-select:none}
+.dz-table-render{padding-block:6px;overflow-x:auto;scrollbar-width:thin}
+.dz-table-render .dz-md{width:100%;white-space:normal}
+.dz-markdown .dz-code{margin:0;overflow-wrap:anywhere}
+.dz .dz-markdown .cm-editor .cm-content:focus{outline:none}
 .dz-mdview{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;padding:14px}
 .dz-mdview :is(h1,h2,h3,h4){margin:6px 0;line-height:1.4}
 

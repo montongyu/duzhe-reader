@@ -1,0 +1,125 @@
+// Source offsets always refer to CodeMirror's LF-normalized document.
+// Decorations only change presentation. Markdown never becomes editable HTML.
+function mdLines(text){
+ const lines=text.split('\n'),blocks=[];
+ let pos=0;
+ for(let i=0;i<lines.length;){
+  const first=i,raw=lines[i++],from=pos;
+  let kind='',prefix='',heading;
+  if(/^\x60{3}/.test(raw)){
+   kind='code';
+   while(i<lines.length&&!/^\x60{3}/.test(lines[i]))i++;
+   if(i<lines.length)i++;
+  }else if(/^\s*\|.*\|\s*$/.test(raw)&&/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(lines[i]||'')){
+   kind='table';
+   while(i<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i]))i++;
+  }else if((heading=raw.match(/^(#{1,4}) (.*)/))){
+   kind='h'+heading[1].length;prefix=heading[1]+' ';
+  }else if(/^>/.test(raw)){kind='quote';prefix=raw.match(/^>\s?/)[0]}
+  else if(/^\s*[-*+]\s+/.test(raw)){kind='list';prefix=raw.match(/^\s*[-*+]\s+/)[0]}
+  else if(/^\[\d+\]\s+.+/.test(raw))kind='cite';
+  const body=i-first===1?raw:lines.slice(first,i).join('\n');
+  pos+=body.length+1;
+  if(body&&(kind||/[*_$\x60]/.test(body)))blocks.push({from,to:pos-1,kind,prefix,body});
+ }
+ return blocks;
+}
+function mdStyle(n){
+ const {EditorView,StateField,StateEffect,Decoration,WidgetType}=dzCM;
+ const focus=StateEffect.define(),composition=StateEffect.define();
+ function signal(view,effect){
+  if(view.dom.isConnected&&view.state.field(field,false))view.dispatch({effects:effect});
+ }
+ class Rendered extends WidgetType{
+  constructor(kind,text,from){super();Object.assign(this,{kind,text,from})}
+  eq(other){return this.kind===other.kind&&this.text===other.text&&this.from===other.from}
+  toDOM(view){
+   const math=this.kind==='math',container=el(math?'span':'div',null,'dz-rendered dz-'+this.kind+'-render');
+   if(math)inlineText(container,this.text);
+   else formatted(container,this.text);
+   container.onmousedown=e=>{
+    if(e.button!==0)return;
+    e.preventDefault();e.stopPropagation();
+    let offset=math?1:0;
+    const tr=e.target.closest('tr');
+    if(tr){
+     const row=[...container.querySelectorAll('tr')].indexOf(tr),lines=this.text.split('\n');
+     const index=row===0?0:row+1;
+     offset=lines.slice(0,index).reduce((len,s)=>len+s.length+1,0);
+     const col=e.target.closest('td,th')?.cellIndex||0;
+     for(let i=0;i<=col;i++)offset=this.text.indexOf('|',offset)+1;
+    }else if(this.kind==='code')offset=Math.max(0,this.text.indexOf('\n')+1);
+    view.focus();
+    view.dispatch({selection:{anchor:this.from+offset},scrollIntoView:true});
+   };
+   return container;
+  }
+ }
+ const hide=Decoration.replace({});
+ const line=kind=>Decoration.line({class:'dz-line-'+kind});
+ const mark=name=>Decoration.mark({class:'dz-token-'+name});
+ function decorate(s,blocks,focused){
+  const {from:a,to:z}=s.selection.main,inside=(x,y)=>focused&&a<=y&&z>=x;
+  const spans=[];
+  for(const {from,to,kind,prefix,body} of blocks){
+   const active=inside(from,to);
+   if(kind==='table'||kind==='code'){
+    if(!active){
+     spans.push(Decoration.replace({widget:new Rendered(kind,body,from),block:true,inclusive:false}).range(from,to));
+    }else{
+     let pos=from;
+     for(const row of body.split('\n')){spans.push(line('raw').range(pos));pos+=row.length+1}
+    }
+    continue;
+   }
+   if(kind==='cite'&&n.refs?.[Number(body.slice(1,body.indexOf(']')))-1]){
+    spans.push(mark('cite').range(from,to));continue;
+   }
+   if(prefix){
+    spans.push(line(kind).range(from));
+    if(active)spans.push(mark('syntax').range(from,from+prefix.length));
+    else{
+     spans.push(hide.range(from,from+prefix.length));
+     if(kind==='list')spans.push(line('bullet').range(from));
+    }
+   }
+   for(const m of body.matchAll(/\*\*[^*\n]+\*\*|_[^_\n]+_|\x60[^\x60\n]+\x60|\$[^$\n]+\$/g)){
+    const token=m[0],x=from+m.index,y=x+token.length;
+    if(x<from+prefix.length)continue;
+    const style=token[0]==='*'?'bold':token[0]==='_'?'italic':token[0]==='$'?'math':'code';
+    const len=style==='bold'?2:1;
+    if(!inside(x,y)&&style==='math'){
+     spans.push(Decoration.replace({widget:new Rendered('math',token,x)}).range(x,y));continue;
+    }
+    const edge=inside(x,y)?mark('syntax'):hide;
+    spans.push(edge.range(x,x+len),mark(style).range(x+len,y-len),edge.range(y-len,y));
+   }
+  }
+  return Decoration.set(spans,true);
+ }
+ const field=StateField.define({
+  create(s){
+   const blocks=mdLines(s.doc.toString());
+   return {blocks,focused:false,ranges:decorate(s,blocks,false)};
+  },
+  update(prev,tr){
+   let {focused,blocks,composing}=prev;
+   for(const e of tr.effects){
+    if(e.is(focus))focused=e.value;
+    if(e.is(composition))composing=e.value;
+   }
+   // Keep the DOM under the IME stable until the composition is committed.
+   if(composing&&focused)return {focused,composing,blocks,ranges:prev.ranges.map(tr.changes)};
+   if(!tr.docChanged&&!tr.selection&&focused===prev.focused&&!prev.composing)return prev;
+   if(tr.docChanged||prev.composing)blocks=mdLines(tr.newDoc.toString());
+   return {blocks,focused,ranges:decorate(tr.state,blocks,focused)};
+  },
+  provide:f=>EditorView.decorations.from(f,v=>v.ranges)
+ });
+ return [field,EditorView.domEventHandlers({
+  focus:(e,v)=>{queueMicrotask(()=>signal(v,focus.of(true)))},
+  blur:(e,v)=>{queueMicrotask(()=>signal(v,focus.of(false)))},
+  compositionstart:(e,v)=>{signal(v,composition.of(true))},
+  compositionend:(e,v)=>{queueMicrotask(()=>signal(v,composition.of(false)))}
+ })];
+}

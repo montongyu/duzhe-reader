@@ -310,6 +310,7 @@ async function editNote(p){
  const attachNote=note=>{
   delete d.markdown;mdChoices=null;
   if(editor)editor.saveSync();
+  list.querySelector('.dz-markdown')?.dispose();
   list.replaceChildren();editor=document.createXULElement('note-editor');
   editor.setAttribute('flex','1');list.append(editor);
   editor.mode='edit';editor.item=note;d.note=note.key;

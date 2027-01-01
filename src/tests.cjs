@@ -41,4 +41,17 @@ assert.ok(paperSearchText(items[0],'Lee','2026').includes('lee 2026'));
 assert.equal(fileName(items[0]),'test');
 assert.equal(items[0].id,0);
 `);
-console.log('Local tests OK including 5000 nodes and 20000 mock attachment records');
+test(['inlineMarkdown'],String.raw`
+const code=String.fromCharCode(96).repeat(3);
+const text=['# 标题','','> 中文','- 一项','| a | b |','| --- | --- |','| 1 | 2 |',code+'js','# 代码中的标题',code,'[12] 来源','## 结果 📚','','未结束',code,'a'].join('\n');
+const blocks=mdLines(text);
+assert.equal(blocks.map(b=>b.kind).join(','),'h1,quote,list,table,code,cite,h2,code');
+for(const b of blocks)assert.equal(text.slice(b.from,b.to),b.body);
+assert.equal(blocks[4].body.split('\n').length,3);
+assert.equal(mdLines('')[0],undefined);
+assert.equal(mdLines('x\n\n\n').length,0);
+assert.equal(mdLines('|x|\n|--|').length,0);
+assert.equal(mdLines('> '.repeat(10)+'\n- 中文')[1].prefix,'- ');
+assert.equal(mdLines('**文字**\n'.repeat(10000)).length,10000);
+`);
+console.log('Local tests OK including 5000 nodes, 20000 mock attachments and 10000 Markdown lines');

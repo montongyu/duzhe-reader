@@ -39,13 +39,15 @@ def compare():
 
 with zipfile.ZipFile(output/'读者-工程.zip') as z:
  assert z.testzip() is None
- assert all('src/'+name in z.namelist() for name in ['ReaderData.cs','build.py','grid.js','board.js','migration.js','qa.js'])
+ assert all('src/'+name in z.namelist() for name in ['ReaderData.cs','build.py','grid.js','board.js','migration.js','qa.js','inlineMarkdown.js','editorBundle.cjs'])
 with zipfile.ZipFile(stage/'runtime/app/omni.ja') as z:
  assert z.testzip() is None
  js=z.read('chrome/content/zotero/zoteroPane.js')
  assert b'runDuzheChecks' not in js and b'suite.json' not in js
  assert all(name in js for name in [b'function gridWorkbook',b'function verifyLibrary',b'function paperLayout',b'function markdownEditor'])
  assert b'roleList=' not in js and b'dz.rank(' not in js
+ assert b'function mdStyle' in js and b'var dzCM=' in js
+ assert '@codemirror/view' in (stage/'Editor-LICENSES.txt').read_text('utf8')
  assert b'function openGrid' in js and b'function copySnapshot' in js
 run(installer)
 compare()

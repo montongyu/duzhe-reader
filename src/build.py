@@ -17,6 +17,7 @@ for item in base.iterdir():
 env=dict(os.environ,NODE_PATH=str(root/'work/node_modules'))
 subprocess.run(['node','src/brand.cjs',base/'zotero.exe',dest/'Duzhe.exe'],env=env,check=True)
 subprocess.run([r'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe','/nologo','/target:winexe','/codepage:65001','/win32icon:work/reader.ico','/out:'+str(out/'读者.exe'),str(root/'src/Launcher.cs'),root/'src/ReaderData.cs',root/'src/LibraryTool.cs','/main:Launcher','/define:LAUNCHER','/reference:System.Drawing.dll,System.IO.Compression.dll,System.IO.Compression.FileSystem.dll'],check=True)
+subprocess.run(['node','src/editorBundle.cjs'],env=env,check=True)
 guid='duzhe-local@reader.invalid'
 ini=(base/'app/application.ini').read_text().split('[AppUpdate]')[0].replace('zotero@zotero.org',guid).replace('Vendor=Zotero','Vendor=DuzheLocal').replace('Name=Zotero','Name=Duzhe').replace('EnableProfileMigrator=1','EnableProfileMigrator=0')
 (dest/'app/application.ini').write_text(ini)
@@ -104,7 +105,8 @@ def patch(k,s):
   once('this.addAttachmentFromDialog = async function (link, parentItemID, files = null) {','this.addAttachmentFromDialog = async function (link, parentItemID, files = null) { link=false;')
   s+='\n;(()=>{\nconst css='+json.dumps(Path('src/ui.css').read_text('utf8'))+';\n'
   s+='const mathEngine=(()=>{const module={exports:{}},exports=module.exports;\n'+Path('work/node_modules/katex/dist/katex.min.js').read_text('utf8')+'\nreturn module.exports;})();\n'
-  for name in ('shell','reading','storage','migration','library','format','markdown','notes','canvasTools','mind','board','dock','graph','grid','xlsx','layout','export'):
+  s+=Path('work/editor.js').read_text('utf8')+'\n'
+  for name in ('shell','reading','storage','migration','library','format','inlineMarkdown','markdown','notes','canvasTools','mind','board','dock','graph','grid','xlsx','layout','export'):
    s+=Path('src/'+name+'.js').read_text('utf8')+'\n'
   if test:s+=Path('src/qa.js').read_text('utf8')+'\n'
   s+='boot().catch(report);\n})();\n'
@@ -116,7 +118,7 @@ def patch(k,s):
   once('class="titlebar-icon"', 'class="titlebar-icon" style="background-size:contain;background-repeat:no-repeat;"')
   for id in ['zotero-tb-sync','checkForUpdates','zotero-tb-lookup']:
    once('id="'+id+'"','id="'+id+'" style="display:none !important"')
-  once('ZoteroPane.openAboutDialog();',"alert('读者 4.0.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
+  once('ZoteroPane.openAboutDialog();',"alert('读者 4.1.0 · 本地版\\n基于 Zotero 10.0.12 开源代码定制\\nAGPL-3.0 · 非官方版本');")
  elif k.endswith('/preferences_advanced.xhtml'):
   once('<groupbox aria-label="&zotero.preferences.dataDir;">','<groupbox hidden="true" aria-label="&zotero.preferences.dataDir;">')
  elif k.endswith(('/zotero/zotero.svg','/zotero/z.svg')):

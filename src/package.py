@@ -14,6 +14,7 @@ build('Setup.cs',app/'卸载读者.exe')
 if '--tools' in sys.argv:sys.exit()
 shutil.copy('COPYING',app/'COPYING')
 shutil.copy('work/node_modules/katex/LICENSE',app/'KaTeX-LICENSE.txt')
+shutil.copy('work/editor-licenses.txt',app/'Editor-LICENSES.txt')
 shutil.copy('README.md',app/'说明.md')
 with zipfile.ZipFile(app/'runtime/app/omni.ja') as packed:
  script=packed.read('chrome/content/zotero/zoteroPane.js')
